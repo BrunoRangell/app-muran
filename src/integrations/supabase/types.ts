@@ -23,6 +23,7 @@ export type Database = {
           updated_at: string | null
           value: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string | null
           description?: string | null
@@ -51,6 +52,7 @@ export type Database = {
           name: string
           team_member_id: string | null
         }
+        ComputedFields: never
         Insert: {
           code: string
           created_at?: string
@@ -92,6 +94,7 @@ export type Database = {
           total_clients: number
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           error_count: number
@@ -140,6 +143,7 @@ export type Database = {
           target_id: string | null
           target_name: string | null
         }
+        ComputedFields: never
         Insert: {
           action: string
           candidates_snapshot?: Json | null
@@ -210,6 +214,7 @@ export type Database = {
           warning_ignored_date: string | null
           warning_ignored_today: boolean | null
         }
+        ComputedFields: never
         Insert: {
           account_id: string
           campaign_budgets?: Json | null
@@ -300,6 +305,7 @@ export type Database = {
           unserved_campaigns_count: number
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           account_id: string
           active_campaigns_count?: number
@@ -358,6 +364,7 @@ export type Database = {
           total_active: number
           unserved_count: number
         }
+        ComputedFields: never
         Insert: {
           account_id: string
           client_id: string
@@ -380,6 +387,34 @@ export type Database = {
         }
         Relationships: []
       }
+      clickup_recurrence_staging: {
+        Row: {
+          clickup_task_id: string
+          fetched_at: string
+          ignore_weekends: boolean
+          month_setting: string | null
+          recur_until: number | null
+          rrule: string
+        }
+        ComputedFields: never
+        Insert: {
+          clickup_task_id: string
+          fetched_at?: string
+          ignore_weekends?: boolean
+          month_setting?: string | null
+          recur_until?: number | null
+          rrule: string
+        }
+        Update: {
+          clickup_task_id?: string
+          fetched_at?: string
+          ignore_weekends?: boolean
+          month_setting?: string | null
+          recur_until?: number | null
+          rrule?: string
+        }
+        Relationships: []
+      }
       client_accounts: {
         Row: {
           account_id: string
@@ -398,6 +433,7 @@ export type Database = {
           status: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           account_id: string
           account_name: string
@@ -458,6 +494,7 @@ export type Database = {
           last_accessed_at: string | null
           updated_at: string | null
         }
+        ComputedFields: never
         Insert: {
           access_count?: number | null
           access_token: string
@@ -506,6 +543,7 @@ export type Database = {
           name: string
           position: number
         }
+        ComputedFields: never
         Insert: {
           client_id: string
           created_at?: string
@@ -546,6 +584,7 @@ export type Database = {
           payment_type: string
           status: string
         }
+        ComputedFields: never
         Insert: {
           acquisition_channel?: string | null
           company_birthday?: string | null
@@ -580,7 +619,6 @@ export type Database = {
       }
       costs: {
         Row: {
-          source: string | null
           amount: number
           created_at: string
           date: string
@@ -589,10 +627,11 @@ export type Database = {
           name: string
           name_customized: boolean | null
           original_name: string | null
+          source: string | null
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
-          source?: string | null
           amount?: number
           created_at?: string
           date: string
@@ -601,10 +640,10 @@ export type Database = {
           name: string
           name_customized?: boolean | null
           original_name?: string | null
+          source?: string | null
           updated_at?: string
         }
         Update: {
-          source?: string | null
           amount?: number
           created_at?: string
           date?: string
@@ -613,7 +652,45 @@ export type Database = {
           name?: string
           name_customized?: boolean | null
           original_name?: string | null
+          source?: string | null
           updated_at?: string
+        }
+        Relationships: []
+      }
+      costs_backup_planilha: {
+        Row: {
+          amount: number | null
+          created_at: string | null
+          date: string | null
+          description: string | null
+          id: number | null
+          name: string | null
+          name_customized: boolean | null
+          original_name: string | null
+          updated_at: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          amount?: number | null
+          created_at?: string | null
+          date?: string | null
+          description?: string | null
+          id?: number | null
+          name?: string | null
+          name_customized?: boolean | null
+          original_name?: string | null
+          updated_at?: string | null
+        }
+        Update: {
+          amount?: number | null
+          created_at?: string | null
+          date?: string | null
+          description?: string | null
+          id?: number | null
+          name?: string | null
+          name_customized?: boolean | null
+          original_name?: string | null
+          updated_at?: string | null
         }
         Relationships: []
       }
@@ -622,6 +699,7 @@ export type Database = {
           category_id: string
           cost_id: number
         }
+        ComputedFields: never
         Insert: {
           category_id: string
           cost_id: number
@@ -640,6 +718,22 @@ export type Database = {
           },
         ]
       }
+      costs_categories_backup_planilha: {
+        Row: {
+          category_id: string | null
+          cost_id: number | null
+        }
+        ComputedFields: never
+        Insert: {
+          category_id?: string | null
+          cost_id?: number | null
+        }
+        Update: {
+          category_id?: string | null
+          cost_id?: number | null
+        }
+        Relationships: []
+      }
       cron_execution_logs: {
         Row: {
           details: Json | null
@@ -648,6 +742,7 @@ export type Database = {
           job_name: string
           status: string
         }
+        ComputedFields: never
         Insert: {
           details?: Json | null
           execution_time?: string | null
@@ -680,6 +775,7 @@ export type Database = {
           start_date: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           account_id?: string | null
           budget_amount?: number
@@ -727,6 +823,44 @@ export type Database = {
           },
         ]
       }
+      finance_sheet_aliases: {
+        Row: {
+          client_ids: string[]
+          sheet_name: string
+        }
+        ComputedFields: never
+        Insert: {
+          client_ids: string[]
+          sheet_name: string
+        }
+        Update: {
+          client_ids?: string[]
+          sheet_name?: string
+        }
+        Relationships: []
+      }
+      finance_sync_runs: {
+        Row: {
+          id: number
+          ran_at: string
+          status: string
+          summary: Json | null
+        }
+        ComputedFields: never
+        Insert: {
+          id?: never
+          ran_at?: string
+          status: string
+          summary?: Json | null
+        }
+        Update: {
+          id?: never
+          ran_at?: string
+          status?: string
+          summary?: Json | null
+        }
+        Relationships: []
+      }
       goals: {
         Row: {
           completed_at: string | null
@@ -741,6 +875,7 @@ export type Database = {
           status: string
           target_value: number
         }
+        ComputedFields: never
         Insert: {
           completed_at?: string | null
           created_at?: string
@@ -781,6 +916,7 @@ export type Database = {
           token_type: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           details?: Json | null
@@ -822,6 +958,7 @@ export type Database = {
           title: string
           updated_at: string | null
         }
+        ComputedFields: never
         Insert: {
           color?: string | null
           created_at?: string | null
@@ -862,6 +999,7 @@ export type Database = {
           created_at: string
           fitid: string
         }
+        ComputedFields: never
         Insert: {
           cost_id?: number | null
           created_at?: string
@@ -897,6 +1035,7 @@ export type Database = {
           status: Database["public"]["Enums"]["lead_status"]
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           assignee_id?: string | null
           clickup_task_id?: string | null
@@ -946,6 +1085,7 @@ export type Database = {
           saldo: number
           sent_at: string
         }
+        ComputedFields: never
         Insert: {
           account_id: string
           client_id: string
@@ -980,6 +1120,7 @@ export type Database = {
           token_type: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           details?: Json | null
@@ -1006,36 +1147,37 @@ export type Database = {
       }
       payments: {
         Row: {
-          label: string | null
-          source: string | null
           amount: number
           client_id: string | null
           created_at: string
           id: number
+          label: string | null
           notes: string | null
           reference_month: string
+          source: string | null
           updated_at: string | null
         }
+        ComputedFields: never
         Insert: {
-          label?: string | null
-          source?: string | null
           amount?: number
           client_id?: string | null
           created_at?: string
           id?: number
+          label?: string | null
           notes?: string | null
           reference_month: string
+          source?: string | null
           updated_at?: string | null
         }
         Update: {
-          label?: string | null
-          source?: string | null
           amount?: number
           client_id?: string | null
           created_at?: string
           id?: number
+          label?: string | null
           notes?: string | null
           reference_month?: string
+          source?: string | null
           updated_at?: string | null
         }
         Relationships: [
@@ -1048,6 +1190,37 @@ export type Database = {
           },
         ]
       }
+      payments_backup_planilha: {
+        Row: {
+          amount: number | null
+          client_id: string | null
+          created_at: string | null
+          id: number | null
+          notes: string | null
+          reference_month: string | null
+          updated_at: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          amount?: number | null
+          client_id?: string | null
+          created_at?: string | null
+          id?: number | null
+          notes?: string | null
+          reference_month?: string | null
+          updated_at?: string | null
+        }
+        Update: {
+          amount?: number | null
+          client_id?: string | null
+          created_at?: string | null
+          id?: number | null
+          notes?: string | null
+          reference_month?: string | null
+          updated_at?: string | null
+        }
+        Relationships: []
+      }
       role_audit_log: {
         Row: {
           action: string
@@ -1058,6 +1231,7 @@ export type Database = {
           role: Database["public"]["Enums"]["app_role"]
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           action: string
           details?: Json | null
@@ -1084,21 +1258,22 @@ export type Database = {
           id: string
           key: string
           updated_at: string
-          value: Json
+          value: NonNullable<Json>
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
           key: string
           updated_at?: string
-          value: Json
+          value: NonNullable<Json>
         }
         Update: {
           created_at?: string
           id?: string
           key?: string
           updated_at?: string
-          value?: Json
+          value?: NonNullable<Json>
         }
         Relationships: []
       }
@@ -1110,6 +1285,7 @@ export type Database = {
           id: string
           message: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string | null
           details?: Json | null
@@ -1137,6 +1313,7 @@ export type Database = {
           to_value: string | null
           via_clickup: boolean
         }
+        ComputedFields: never
         Insert: {
           actor_member_id?: string | null
           created_at?: string
@@ -1182,6 +1359,7 @@ export type Database = {
           member_id: string
           task_id: string
         }
+        ComputedFields: never
         Insert: {
           completed_at?: string | null
           created_at?: string
@@ -1222,6 +1400,7 @@ export type Database = {
           last_status: string | null
           last_summary: Json | null
         }
+        ComputedFields: never
         Insert: {
           full_pass_cursor?: number
           id?: string
@@ -1254,6 +1433,7 @@ export type Database = {
           last_run_summary: Json | null
           last_synced_at: string
         }
+        ComputedFields: never
         Insert: {
           backfill_active?: boolean
           backfill_page?: number
@@ -1290,6 +1470,7 @@ export type Database = {
           id: string
           member_id: string
         }
+        ComputedFields: never
         Insert: {
           comment_id: string
           created_at?: string
@@ -1335,6 +1516,7 @@ export type Database = {
           parent_id: string | null
           task_id: string
         }
+        ComputedFields: never
         Insert: {
           author_id?: string | null
           author_member_id?: string | null
@@ -1399,6 +1581,7 @@ export type Database = {
           space_id: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           archived_at?: string | null
           clickup_folder_id?: string | null
@@ -1443,6 +1626,7 @@ export type Database = {
           item_type: string
           member_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
@@ -1478,6 +1662,7 @@ export type Database = {
           position: number
           restricted: boolean
         }
+        ComputedFields: never
         Insert: {
           clickup_list_id?: string | null
           created_at?: string
@@ -1512,35 +1697,45 @@ export type Database = {
         Row: {
           auth_user_id: string | null
           avatar_url: string | null
+          can_view_as: boolean
           clickup_user_id: number | null
           color: string | null
           created_at: string
           email: string | null
           id: string
           name: string
+          notification_prefs: NonNullable<Json>
           role: Database["public"]["Enums"]["task_member_role"] | null
+          theme: string | null
         }
+        ComputedFields: never
         Insert: {
           auth_user_id?: string | null
           avatar_url?: string | null
+          can_view_as?: boolean
           clickup_user_id?: number | null
           color?: string | null
           created_at?: string
           email?: string | null
           id?: string
           name: string
+          notification_prefs?: NonNullable<Json>
           role?: Database["public"]["Enums"]["task_member_role"] | null
+          theme?: string | null
         }
         Update: {
           auth_user_id?: string | null
           avatar_url?: string | null
+          can_view_as?: boolean
           clickup_user_id?: number | null
           color?: string | null
           created_at?: string
           email?: string | null
           id?: string
           name?: string
+          notification_prefs?: NonNullable<Json>
           role?: Database["public"]["Enums"]["task_member_role"] | null
+          theme?: string | null
         }
         Relationships: []
       }
@@ -1557,6 +1752,7 @@ export type Database = {
           snippet: string | null
           task_id: string
         }
+        ComputedFields: never
         Insert: {
           actor_member_id?: string | null
           cleared_at?: string | null
@@ -1621,6 +1817,7 @@ export type Database = {
           space_id: string
           task_member_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           granted_by?: string | null
@@ -1673,6 +1870,7 @@ export type Database = {
           position: number
           restricted: boolean
         }
+        ComputedFields: never
         Insert: {
           clickup_space_id?: string | null
           color?: string
@@ -1697,10 +1895,68 @@ export type Database = {
         }
         Relationships: []
       }
+      task_suggestions: {
+        Row: {
+          author_id: string
+          body: string | null
+          created_at: string
+          id: string
+          kind: string
+          responded_at: string | null
+          responded_by: string | null
+          response: string | null
+          status: string
+          title: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          author_id: string
+          body?: string | null
+          created_at?: string
+          id?: string
+          kind?: string
+          responded_at?: string | null
+          responded_by?: string | null
+          response?: string | null
+          status?: string
+          title: string
+          updated_at?: string
+        }
+        Update: {
+          author_id?: string
+          body?: string | null
+          created_at?: string
+          id?: string
+          kind?: string
+          responded_at?: string | null
+          responded_by?: string | null
+          response?: string | null
+          status?: string
+          title?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "task_suggestions_author_id_fkey"
+            columns: ["author_id"]
+            isOneToOne: false
+            referencedRelation: "task_members"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "task_suggestions_responded_by_fkey"
+            columns: ["responded_by"]
+            isOneToOne: false
+            referencedRelation: "task_members"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       task_views: {
         Row: {
           created_at: string
-          filters: Json
+          filters: NonNullable<Json>
           group_by: string
           id: string
           is_private: boolean
@@ -1712,9 +1968,10 @@ export type Database = {
           sort_by: string | null
           view_type: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
-          filters?: Json
+          filters?: NonNullable<Json>
           group_by?: string
           id?: string
           is_private?: boolean
@@ -1728,7 +1985,7 @@ export type Database = {
         }
         Update: {
           created_at?: string
-          filters?: Json
+          filters?: NonNullable<Json>
           group_by?: string
           id?: string
           is_private?: boolean
@@ -1757,10 +2014,45 @@ export type Database = {
           },
         ]
       }
+      task_watchers: {
+        Row: {
+          created_at: string
+          member_id: string
+          task_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          member_id: string
+          task_id: string
+        }
+        Update: {
+          created_at?: string
+          member_id?: string
+          task_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "task_watchers_member_id_fkey"
+            columns: ["member_id"]
+            isOneToOne: false
+            referencedRelation: "task_members"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "task_watchers_task_id_fkey"
+            columns: ["task_id"]
+            isOneToOne: false
+            referencedRelation: "tasks"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       tasks: {
         Row: {
           approver_id: string | null
           assignee_id: string | null
+          clickup_attachments: Json | null
           clickup_task_id: string | null
           complete_mode: string
           created_at: string
@@ -1780,10 +2072,13 @@ export type Database = {
           status: Database["public"]["Enums"]["task_status"]
           title: string
           updated_at: string
+          task_is_calendar_date: boolean | null
         }
+        ComputedFields: "task_is_calendar_date"
         Insert: {
           approver_id?: string | null
           assignee_id?: string | null
+          clickup_attachments?: Json | null
           clickup_task_id?: string | null
           complete_mode?: string
           created_at?: string
@@ -1807,6 +2102,7 @@ export type Database = {
         Update: {
           approver_id?: string | null
           assignee_id?: string | null
+          clickup_attachments?: Json | null
           clickup_task_id?: string | null
           complete_mode?: string
           created_at?: string
@@ -1868,6 +2164,7 @@ export type Database = {
           tiktok: string | null
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           bio?: string | null
           birthday?: string | null
@@ -1911,6 +2208,7 @@ export type Database = {
           role: Database["public"]["Enums"]["app_role"]
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           granted_at?: string
@@ -1938,12 +2236,47 @@ export type Database = {
         Args: { budget_amount: number; end_date: string; start_date: string }
         Returns: number
       }
-      cleanup_old_logs: { Args: never; Returns: undefined }
+      cleanup_old_logs: { Args: Record<PropertyKey, never>; Returns: undefined }
+      clickup_recurrence_apply: {
+        Args: { p_dry_run?: boolean }
+        Returns: {
+          already_equal: number
+          skipped: number
+          would_set: number
+        }[]
+      }
+      clickup_recurrence_preview: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          clickup_task_id: string
+          current_rule: Json
+          due_date: string
+          issue: string
+          mapped: Json
+          rrule: string
+          task_id: string
+          title: string
+        }[]
+      }
+      clickup_rrule_to_recurrence: {
+        Args: {
+          p_due: string
+          p_ignore_weekends: boolean
+          p_month_setting: string
+          p_recur_until: number
+          p_rrule: string
+        }
+        Returns: Json
+      }
       extract_transaction_pattern: {
         Args: { description: string }
         Returns: string
       }
-      get_campaign_health_status: { Args: never; Returns: Json }
+      finance_apply_sheet: { Args: { p: Json }; Returns: Json }
+      get_campaign_health_status: {
+        Args: Record<PropertyKey, never>
+        Returns: Json
+      }
       get_cron_expression: {
         Args: { job_name: string }
         Returns: {
@@ -1959,7 +2292,10 @@ export type Database = {
           schedule: string
         }[]
       }
-      get_current_user_role: { Args: never; Returns: string }
+      get_current_user_role: {
+        Args: Record<PropertyKey, never>
+        Returns: string
+      }
       get_portal_client_data: { Args: { _token: string }; Returns: Json }
       has_role: {
         Args: {
@@ -1986,13 +2322,22 @@ export type Database = {
         }
         Returns: number
       }
-      is_admin: { Args: never; Returns: boolean }
-      is_service_role_execution: { Args: never; Returns: boolean }
-      is_task_admin: { Args: never; Returns: boolean }
-      is_task_member: { Args: never; Returns: boolean }
-      is_task_participant: { Args: never; Returns: boolean }
-      is_team_member: { Args: never; Returns: boolean }
-      manual_cleanup_campaign_health: { Args: never; Returns: Json }
+      is_admin: { Args: Record<PropertyKey, never>; Returns: boolean }
+      is_service_role_execution: {
+        Args: Record<PropertyKey, never>
+        Returns: boolean
+      }
+      is_task_admin: { Args: Record<PropertyKey, never>; Returns: boolean }
+      is_task_member: { Args: Record<PropertyKey, never>; Returns: boolean }
+      is_task_participant: {
+        Args: Record<PropertyKey, never>
+        Returns: boolean
+      }
+      is_team_member: { Args: Record<PropertyKey, never>; Returns: boolean }
+      manual_cleanup_campaign_health: {
+        Args: Record<PropertyKey, never>
+        Returns: Json
+      }
       member_can_see_folder: {
         Args: { p_folder: string; p_member: string }
         Returns: boolean
@@ -2005,23 +2350,111 @@ export type Database = {
         Args: { p_member: string; p_space: string }
         Returns: boolean
       }
-      review_all_google_ads_clients: { Args: never; Returns: Json }
-      task_accessible_folder_ids: { Args: never; Returns: string[] }
+      review_all_google_ads_clients: {
+        Args: Record<PropertyKey, never>
+        Returns: Json
+      }
+      task_accessible_folder_ids: {
+        Args: Record<PropertyKey, never>
+        Returns: string[]
+      }
       task_accessible_list_ids: {
         Args: { p_level?: Database["public"]["Enums"]["task_permission_level"] }
         Returns: string[]
       }
-      task_accessible_space_ids: { Args: never; Returns: string[] }
+      task_accessible_space_ids: {
+        Args: Record<PropertyKey, never>
+        Returns: string[]
+      }
+      task_calendar_list_ids: {
+        Args: Record<PropertyKey, never>
+        Returns: string[]
+      }
       task_can_see_folder: { Args: { p_folder: string }; Returns: boolean }
       task_can_see_list: { Args: { p_list: string }; Returns: boolean }
       task_can_see_space: { Args: { p_space: string }; Returns: boolean }
       task_can_see_task: { Args: { p_task: string }; Returns: boolean }
-      task_current_member: { Args: never; Returns: string }
+      task_current_member: { Args: Record<PropertyKey, never>; Returns: string }
+      task_is_calendar_date: {
+        Args: {
+          t: Omit<
+            Database["public"]["Tables"]["tasks"]["Row"],
+            Database["public"]["Tables"]["tasks"]["ComputedFields"]
+          >
+        }
+        Returns: boolean
+      }
       task_list_member_ids: { Args: { p_list: string }; Returns: string[] }
+      task_log_occurrence_done: {
+        Args: { p_due: string; p_task: string }
+        Returns: undefined
+      }
+      task_me: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          id: string
+          role: Database["public"]["Enums"]["task_member_role"]
+        }[]
+      }
+      task_reminders_notify: {
+        Args: Record<PropertyKey, never>
+        Returns: number
+      }
+      task_reminders_roll: { Args: Record<PropertyKey, never>; Returns: number }
+      task_search_done: {
+        Args: {
+          p_limit?: number
+          p_list_id?: string
+          p_member_id?: string
+          p_query: string
+        }
+        Returns: {
+          approver_id: string | null
+          assignee_id: string | null
+          clickup_attachments: Json | null
+          clickup_task_id: string | null
+          complete_mode: string
+          created_at: string
+          created_by: string | null
+          description: string | null
+          due_date: string | null
+          id: string
+          internal_area:
+            | Database["public"]["Enums"]["task_internal_area"]
+            | null
+          is_internal: boolean
+          list_id: string | null
+          position: number
+          priority: Database["public"]["Enums"]["task_priority"] | null
+          recurrence: Json | null
+          start_days_before: number
+          status: Database["public"]["Enums"]["task_status"]
+          title: string
+          updated_at: string
+        }[]
+        SetofOptions: {
+          from: "*"
+          to: "tasks"
+          isOneToOne: false
+          isSetofReturn: true
+        }
+      }
       task_space_of_folder: { Args: { p_folder_id: string }; Returns: string }
       task_space_of_list: { Args: { p_list_id: string }; Returns: string }
       task_space_of_task: { Args: { p_task_id: string }; Returns: string }
-      task_start_reminders: { Args: never; Returns: number }
+      task_start_reminders: {
+        Args: Record<PropertyKey, never>
+        Returns: number
+      }
+      task_update_my_prefs: {
+        Args: { p_notification_prefs: Json; p_theme: string }
+        Returns: undefined
+      }
+      task_update_my_profile: {
+        Args: { p_avatar_url: string; p_name: string }
+        Returns: undefined
+      }
+      task_view_as_target: { Args: Record<PropertyKey, never>; Returns: string }
       unaccent: { Args: { "": string }; Returns: string }
       update_daily_budget_review: {
         Args: {
