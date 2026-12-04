@@ -10,6 +10,7 @@ export interface ActiveAd {
   campaign_name: string | null;
   image_url: string | null;
   ad_link?: string | null;
+  is_catalog?: boolean;
 }
 
 export interface ActiveAdsResponse {
@@ -21,13 +22,13 @@ export interface ActiveAdsResponse {
   error?: string;
 }
 
-export function useActiveAds(accountRowId: string | null, statuses: string[] = ["ACTIVE"]) {
+export function useActiveAds(accountRowId: string | null, includePaused = false) {
   return useQuery<ActiveAdsResponse>({
-    queryKey: ["active-ads", accountRowId, statuses.join(",")],
+    queryKey: ["active-ads", accountRowId, "running", includePaused],
     enabled: !!accountRowId,
     queryFn: async () => {
       const { data, error } = await supabase.functions.invoke("meta-active-ads", {
-        body: { accountRowId, statuses },
+        body: { accountRowId, mode: "running", includePaused },
       });
       if (error) throw error;
       if (!data?.success) throw new Error(data?.error || "Erro ao buscar anúncios");

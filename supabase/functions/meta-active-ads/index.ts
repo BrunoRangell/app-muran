@@ -51,7 +51,7 @@ async function fetchAllAds(accountId: string, accessToken: string, statuses: str
     'status',
     'campaign{id,name,stop_time,effective_status}',
     'adset{id,name,end_time,effective_status}',
-    'creative{image_url,thumbnail_url,object_story_spec,instagram_permalink_url,effective_object_story_id}',
+    'creative{image_url,thumbnail_url,object_story_spec,instagram_permalink_url,effective_object_story_id,product_set_id}',
   ].join(',');
 
   const statusFilter = JSON.stringify(statuses);
@@ -105,6 +105,12 @@ Deno.serve(async (req) => {
     const statuses: string[] = Array.isArray(body.statuses) && body.statuses.length
       ? body.statuses
       : ['ACTIVE'];
+    const runningMode = body.mode === 'running';
+    const includePaused = body.includePaused === true;
+    const RUNNING_STATUSES = ['ACTIVE', 'IN_PROCESS', 'PENDING_REVIEW', 'PREAPPROVED'];
+    const fetchStatuses = runningMode
+      ? (includePaused ? [...RUNNING_STATUSES, 'PAUSED'] : RUNNING_STATUSES)
+      : statuses;
 
     if (!accountRowId) {
       return json({ success: false, error: 'accountRowId é obrigatório' }, 400);
@@ -131,13 +137,20 @@ Deno.serve(async (req) => {
       .maybeSingle();
     if (tokErr || !tokRow?.value) return json({ success: false, error: 'Token Meta não configurado' }, 500);
 
-    const ads = await fetchAllAds(acc.account_id as string, tokRow.value as string, statuses);
+    const ads = await fetchAllAds(acc.account_id as string, tokRow.value as string, fetchStatuses);
 
     const now = Date.now();
     const onlyActive = statuses.length === 1 && statuses[0] === 'ACTIVE';
     const isPast = (t?: string) => !!t && !isNaN(Date.parse(t)) && Date.parse(t) < now;
     const running = ads.filter((ad: any) => {
       if (isPast(ad.adset?.end_time) || isPast(ad.campaign?.stop_time)) return false;
+      if (runningMode) {
+        if (!includePaused) {
+          if (ad.adset?.effective_status && !RUNNING_STATUSES.includes(ad.adset.effective_status)) return false;
+          if (ad.campaign?.effective_status && !RUNNING_STATUSES.includes(ad.campaign.effective_status)) return false;
+        }
+        return true;
+      }
       if (onlyActive) {
         if (ad.adset?.effective_status && ad.adset.effective_status !== 'ACTIVE') return false;
         if (ad.campaign?.effective_status && ad.campaign.effective_status !== 'ACTIVE') return false;
@@ -145,7 +158,9 @@ Deno.serve(async (req) => {
       return true;
     });
 
-    const normalized = running.map((ad: any) => ({
+    const normalized = running.map((ad: any) => {
+      const isCatalog = !!(ad.creative?.product_set_id || ad.creative?.object_story_spec?.template_data);
+      return {
       id: ad.id,
       name: ad.name,
       status: ad.effective_status,
@@ -153,11 +168,13 @@ Deno.serve(async (req) => {
       campaign_id: ad.campaign?.id || null,
       campaign_name: ad.campaign?.name || null,
       image_url: resolveImageUrl(ad),
-      ad_link: ad.creative?.instagram_permalink_url ||
+      is_catalog: isCatalog,
+      ad_link: isCatalog ? null : (ad.creative?.instagram_permalink_url ||
         (ad.creative?.effective_object_story_id
           ? `https://www.facebook.com/${ad.creative.effective_object_story_id}`
-          : null),
-    }));
+          : null)),
+    };
+    });
 
     return json({
       success: true,

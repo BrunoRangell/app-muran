@@ -40,6 +40,9 @@ const STATUS_LABEL: Record<string, { label: string; dot: string }> = {
   DELETED: { label: "Excluído", dot: "bg-zinc-500" },
   ARCHIVED: { label: "Arquivado", dot: "bg-zinc-500" },
   DISAPPROVED: { label: "Reprovado", dot: "bg-red-500" },
+  IN_PROCESS: { label: "Em processamento", dot: "bg-sky-500" },
+  PENDING_REVIEW: { label: "Em análise", dot: "bg-sky-500" },
+  PREAPPROVED: { label: "Pré-aprovado", dot: "bg-sky-500" },
 };
 
 function statusBadge(status: string) {
@@ -95,8 +98,7 @@ export default function AnunciosAtivos() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [clientId, accountsForClient.length]);
 
-  const statuses = includePaused ? ["ACTIVE", "PAUSED"] : ["ACTIVE"];
-  const { data, isLoading, isFetching, refetch, error } = useActiveAds(accountRowId || null, statuses);
+  const { data, isLoading, isFetching, refetch, error } = useActiveAds(accountRowId || null, includePaused);
 
   const allAds: ActiveAd[] = data?.ads || [];
 
@@ -175,7 +177,7 @@ export default function AnunciosAtivos() {
 
   const handleCopyLinks = async () => {
     const text = filteredAds
-      .map((ad, i) => `${i + 1}. ${ad.ad_link || "link indisponível"}`)
+      .map((ad, i) => `${i + 1}. ${ad.is_catalog ? (ad.name || "Sem nome") : (ad.ad_link || "link indisponível")}`)
       .join("\n");
     await navigator.clipboard.writeText(text);
     toast({ title: "Links copiados", description: "Lista numerada pronta para colar." });
@@ -527,7 +529,9 @@ export default function AnunciosAtivos() {
                       )}
                       {!exporting && (
                         <td className="px-3 py-2 w-px whitespace-nowrap">
-                          {ad.ad_link ? (
+                          {ad.is_catalog ? (
+                            <span className="text-muted-foreground">Catálogo</span>
+                          ) : ad.ad_link ? (
                             <a href={ad.ad_link} target="_blank" rel="noopener noreferrer" className="text-muran-primary hover:underline">
                               Abrir link
                             </a>
