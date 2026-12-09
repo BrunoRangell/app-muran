@@ -125,7 +125,7 @@ export function PresetEditor({ open, value, accountId, saving, onClose, onSave, 
 
   return (
     <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="flex h-[90vh] max-h-[880px] w-[96vw] max-w-6xl flex-col gap-0 overflow-hidden p-0">
+      <DialogContent className="flex h-[92vh] max-h-[920px] w-[96vw] max-w-6xl flex-col gap-0 overflow-hidden p-0">
         {/* Cabeçalho */}
         <div className="flex items-center gap-3 border-b px-6 py-3.5 pr-12">
           <span className="text-xs font-bold text-gray-500">PREDEFINIÇÃO</span>
@@ -147,7 +147,7 @@ export function PresetEditor({ open, value, accountId, saving, onClose, onSave, 
         </div>
 
         {/* Corpo: categorias | opções | selecionadas */}
-        <div className="grid min-h-0 flex-1 grid-cols-[180px_1fr_360px]">
+        <div className="grid min-h-0 flex-1 grid-cols-[205px_1fr_340px]">
           <div className="overflow-y-auto border-r bg-[#faf8fb] px-2 py-3 text-[13px]">
             <p className="px-2.5 pb-1 text-[11px] font-extrabold tracking-wide text-gray-500">CATEGORIAS</p>
             {groupsNav.map((g) => (
@@ -255,18 +255,46 @@ export function PresetEditor({ open, value, accountId, saving, onClose, onSave, 
           </div>
         </div>
 
-        {/* Prévia dos cabeçalhos */}
-        <div className="border-t bg-[#faf8fb] px-6 py-2.5">
-          <p className="mb-1.5 text-[11px] font-extrabold tracking-wide text-gray-500">PRÉVIA · como as colunas vão aparecer no Gerenciador</p>
-          <div className="flex overflow-x-auto rounded-lg border bg-white">
-            {cols.map((k, i) => (
-              <span
-                key={k}
-                className={`whitespace-nowrap border-r px-2.5 py-1.5 text-[11px] font-semibold last:border-r-0 ${isKnownColumn(k) || i === 0 ? "text-gray-700" : "text-amber-700"}`}
-              >
-                {i === 0 ? "Campanha" : columnLabel(k)}
-              </span>
-            ))}
+        {/* Prévia: como a tabela do Gerenciador vai ficar (colunas lado a lado, rolagem horizontal) */}
+        <div className="border-t bg-[#faf8fb] px-6 pb-3 pt-2.5">
+          <p className="mb-1.5 text-[11px] font-extrabold tracking-wide text-gray-500">
+            PRÉVIA · como a tabela vai aparecer no Gerenciador
+            <span className="font-semibold normal-case text-gray-400"> · {cols.length} colunas, role para o lado para ver todas</span>
+          </p>
+          <div className="meta-preview overflow-x-auto rounded-lg border border-gray-200 bg-white pb-1">
+            <table className="border-separate border-spacing-0 text-[12px]">
+              <thead>
+                <tr>
+                  {cols.map((k, i) => (
+                    <th
+                      key={k}
+                      className={`h-[52px] border-b border-r border-gray-200 bg-white px-2.5 py-1.5 align-bottom font-semibold leading-tight ${
+                        i === 0 ? "sticky left-0 z-10 min-w-[210px] text-left shadow-[2px_0_0_0_#e5e7eb]" : "min-w-[118px] max-w-[118px] text-right"
+                      } ${!isKnownColumn(k) && i > 0 ? "text-amber-700" : "text-gray-800"}`}
+                      title={k}
+                    >
+                      <span className="line-clamp-3">{i === 0 ? "Campanha" : columnLabel(k)}</span>
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {["[LEADS] Campanha exemplo", "[VENDAS] Outra campanha"].map((row) => (
+                  <tr key={row}>
+                    {cols.map((k, i) => (
+                      <td
+                        key={k}
+                        className={`h-9 border-b border-r border-gray-100 px-2.5 ${
+                          i === 0 ? "sticky left-0 z-10 bg-white text-left text-[#1d4ed8] shadow-[2px_0_0_0_#e5e7eb]" : "text-right"
+                        }`}
+                      >
+                        {i === 0 ? row : <span className="ml-auto block h-2 w-12 rounded bg-gray-100" />}
+                      </td>
+                    ))}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
           </div>
         </div>
 

@@ -213,3 +213,9 @@
   --input: 150 6% 18%;
   --ring: 24 100% 50%;
 }
+
+/* Colunas Meta: barra de rolagem horizontal sempre visível na prévia da tabela */
+.meta-preview::-webkit-scrollbar { height: 10px; }
+.meta-preview::-webkit-scrollbar-track { background: #f3f0f4; border-radius: 8px; }
+.meta-preview::-webkit-scrollbar-thumb { background: #c9bcc9; border-radius: 8px; }
+.meta-preview::-webkit-scrollbar-thumb:hover { background: #a597a5; }
