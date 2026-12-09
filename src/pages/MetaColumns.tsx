@@ -15,7 +15,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { buildAdsManagerUrl, normalizeColumns } from "@/components/meta-columns/catalog";
+import { buildAdsManagerUrl, columnLabel, isKnownColumn, normalizeColumns } from "@/components/meta-columns/catalog";
 import { PresetEditor, type EditorValue } from "@/components/meta-columns/PresetEditor";
 
 interface Preset {
@@ -284,7 +284,7 @@ export default function MetaColumns() {
       {isLoading ? (
         <p className="text-sm text-gray-500">Carregando…</p>
       ) : (
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+        <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
           {shown.map((p) => {
             const mine = p.created_by === userId;
             const n = normalizeColumns(p.columns).length - 1;
@@ -319,6 +319,22 @@ export default function MetaColumns() {
                 <span className="text-xs text-gray-500">
                   {mine ? <b className="text-[#c2410c]">Sua</b> : `de ${names[p.created_by] || "alguém da equipe"}`} · {n} colunas
                 </span>
+                {/* Prévia: os cabeçalhos como aparecem no Gerenciador, lado a lado, rolando para o lado */}
+                <div className="meta-preview mt-2 overflow-x-auto rounded-lg border border-gray-200 bg-white pb-0.5">
+                  <div className="flex w-max">
+                    {normalizeColumns(p.columns).map((k, i) => (
+                      <div
+                        key={k}
+                        title={k}
+                        className={`flex h-[50px] items-end border-r border-gray-200 px-2 py-1.5 text-[11px] font-semibold leading-tight last:border-r-0 ${
+                          i === 0 ? "sticky left-0 z-10 w-[92px] bg-white text-left shadow-[2px_0_0_0_#e5e7eb]" : "w-[96px] justify-end text-right"
+                        } ${i > 0 && !isKnownColumn(k) ? "text-amber-700" : "text-gray-700"}`}
+                      >
+                        <span className="line-clamp-3">{i === 0 ? "Campanha" : columnLabel(k)}</span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
                 {url ? (
                   <a
                     href={url}
@@ -336,7 +352,7 @@ export default function MetaColumns() {
           })}
           <button
             onClick={() => setEditing({ name: "", columns: [] })}
-            className="flex min-h-[132px] items-center justify-center gap-1.5 rounded-2xl border-2 border-dashed border-gray-200 text-sm font-bold text-gray-500 hover:border-[#ff6e00]/60 hover:text-[#c2410c]"
+            className="flex min-h-[170px] items-center justify-center gap-1.5 rounded-2xl border-2 border-dashed border-gray-200 text-sm font-bold text-gray-500 hover:border-[#ff6e00]/60 hover:text-[#c2410c]"
           >
             <Plus className="h-4 w-4" /> Nova predefinição
           </button>
