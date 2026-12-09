@@ -29,7 +29,10 @@ const TABS: { id: Tab; label: string }[] = [
 ];
 const tabFromHash = (): Tab => {
   const h = window.location.hash.replace("#", "");
-  return h === "orcamentos" || h === "personalizados" ? h : "revisao";
+  // aceita também os endereços da página antiga (#budgets, #custom-budgets)
+  if (h === "orcamentos" || h === "budgets") return "orcamentos";
+  if (h === "personalizados" || h === "custom-budgets") return "personalizados";
+  return "revisao";
 };
 import {
   daysLeftInMonth,
@@ -76,6 +79,15 @@ export default function DailyReviewV2() {
   const [query, setQuery] = useState("");
   const [issue, setIssue] = useState<IssueFilter>("");
   const [platform, setPlatform] = useState<PlatformFilter>("all");
+
+  // Link vindo de outra tela (?clienteId=...): já abre buscando esse cliente
+  useEffect(() => {
+    const id = new URLSearchParams(window.location.search).get("clienteId");
+    if (!id || !allGroups?.length) return;
+    const g = allGroups.find((x) => x.clientId === id);
+    if (g) setQuery(g.clientName);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [allGroups?.length]);
 
   const opts = { considerTaxes, budgetCalculationMode };
 
@@ -137,18 +149,18 @@ export default function DailyReviewV2() {
   return (
     <RecentlyReviewedProvider>
       <div className="container mx-auto p-4 space-y-4 text-[#2a1f2b]">
-        <div className="flex items-center justify-between gap-3 rounded-lg border border-dashed border-[#ff6e00]/50 bg-orange-50/60 px-3 py-2 text-xs text-orange-900">
-          <span>
-            <b>Versão nova em teste.</b> Os dados são os mesmos da página atual, só a tela mudou.
-          </span>
-          <Link to="/revisao-diaria-avancada#all-platforms" className="font-semibold underline whitespace-nowrap">
-            Voltar para a versão atual
-          </Link>
-        </div>
 
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
-            <h1 className="text-2xl md:text-3xl font-bold text-[#321e32]">Revisão Diária</h1>
+            <h1 className="text-2xl md:text-3xl font-bold text-[#321e32]">
+              Revisão Diária
+              <Link
+                to="/revisao-diaria-antiga#all-platforms"
+                className="ml-3 align-middle text-xs font-normal text-gray-400 underline hover:text-gray-700"
+              >
+                versão antiga
+              </Link>
+            </h1>
             <p className="text-sm text-gray-500">
               Meta atualizado {metaAgo ? `há ${metaAgo}` : "—"} · Google {googleAgo ? `há ${googleAgo}` : "—"} ·{" "}
               <b>{daysLeft} {daysLeft === 1 ? "dia" : "dias"}</b> restantes no mês
