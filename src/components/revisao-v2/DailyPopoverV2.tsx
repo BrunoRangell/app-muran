@@ -43,7 +43,7 @@ export function DailyPopoverV2({ title, platform, view, items }: Props) {
   const firstLabel = view.usesWeighted ? "Média ponderada" : "Diário atual";
 
   return (
-    <div className="bg-white rounded-md overflow-hidden text-[#2a1f2b]">
+    <div className="bg-white rounded-md overflow-hidden text-[#2a1f2b] flex flex-col min-h-0 max-h-[inherit]">
       <div className="px-4 py-3 border-b border-gray-100">
         <p className="font-semibold text-sm">{firstLabel} × ideal · {title}</p>
       </div>
@@ -71,7 +71,7 @@ export function DailyPopoverV2({ title, platform, view, items }: Props) {
         </div>
       </div>
 
-      <div className="max-h-64 overflow-y-auto">
+      <div className="flex-1 min-h-[120px] overflow-y-auto">
         <p className="px-4 pt-3 pb-1 text-[11px] font-bold tracking-wide text-gray-500 uppercase">
           {view.usesWeighted ? `Orçamentos ativos hoje · soma ${formatCurrency(sum)}` : "De onde vem o diário atual"}
         </p>

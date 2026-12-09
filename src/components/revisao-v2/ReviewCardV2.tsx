@@ -163,7 +163,7 @@ function AccountCard({ client, platform, considerTaxes, budgetCalculationMode }:
   );
 
   const dailyPopover = (
-    <PopoverContent className="w-[430px] max-w-[95vw] p-0" align="start">
+    <PopoverContent className="w-[430px] max-w-[95vw] p-0 flex flex-col overflow-hidden max-h-[var(--radix-popover-content-available-height)]" align="start" collisionPadding={12} avoidCollisions>
       <DailyPopoverV2 title={title} platform={platform} view={view} items={client.review?.campaign_budgets || []} />
     </PopoverContent>
   );
