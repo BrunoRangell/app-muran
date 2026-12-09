@@ -2268,6 +2268,7 @@ export type Database = {
         }
         Returns: Json
       }
+      easter_sunday: { Args: { yr: number }; Returns: string }
       extract_transaction_pattern: {
         Args: { description: string }
         Returns: string
@@ -2455,6 +2456,10 @@ export type Database = {
         Returns: undefined
       }
       task_view_as_target: { Args: Record<PropertyKey, never>; Returns: string }
+      task_yearly_date: {
+        Args: { base_day: number; base_month: number; rec: Json; yr: number }
+        Returns: string
+      }
       unaccent: { Args: { "": string }; Returns: string }
       update_daily_budget_review: {
         Args: {
