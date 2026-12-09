@@ -60,6 +60,8 @@ const RecebimentosNova = lazyWithTimeout(() => import("@/pages/RecebimentosNova"
 const Costs = lazyWithTimeout(() => import("@/pages/Costs"));
 const Settings = lazyWithTimeout(() => import("@/pages/Settings"));
 const ImprovedDailyReviews = lazyWithTimeout(() => import("@/pages/ImprovedDailyReviews"));
+// Revisão Diária v2: página nova em teste, ao lado da atual
+const DailyReviewV2 = lazyWithTimeout(() => import("@/pages/DailyReviewV2"));
 // Onboarding/offboarding foram para o gestor de tarefas (clickup.muranmarketing.com.br); as páginas antigas ficam no repositório.
 const OnboardingMoved = lazyWithTimeout(() => import("@/pages/OnboardingMoved"));
 const AudienceCreator = lazyWithTimeout(() => import("@/pages/AudienceCreator"));
@@ -152,6 +154,7 @@ function App() {
             }
           />
           <Route path="/revisao-diaria-avancada" element={<ImprovedDailyReviews />} />
+          <Route path="/revisao-diaria-v2" element={<DailyReviewV2 />} />
 
           {/* Relatórios de Tráfego — modelo único, sem editor */}
           <Route path="/anuncios-ativos" element={<AnunciosAtivos />} />
