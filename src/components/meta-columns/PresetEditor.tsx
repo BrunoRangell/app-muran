@@ -1,14 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
-import { ArrowDown, ArrowUp, ClipboardPaste, ExternalLink, GripVertical, Lock, Plus, X } from "lucide-react";
-import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
-import {
-  Command,
-  CommandEmpty,
-  CommandGroup,
-  CommandInput,
-  CommandItem,
-  CommandList,
-} from "@/components/ui/command";
+import { Check, ClipboardPaste, Copy, ExternalLink, GripVertical, Lock, Search, X } from "lucide-react";
+import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -36,51 +28,57 @@ export interface EditorValue {
   id?: string;
   name: string;
   columns: string[];
+  readOnly?: boolean; // predefinição de outra pessoa: só visualizar
+  ownerName?: string;
 }
 
 interface Props {
   open: boolean;
   value: EditorValue | null;
-  accountId?: string; // conta escolhida na página, para "Testar no Gerenciador"
+  accountId?: string;
   saving: boolean;
   onClose: () => void;
   onSave: (v: EditorValue) => void;
   onDelete?: (id: string) => void;
+  onDuplicate?: (v: EditorValue) => void;
 }
 
-export function PresetEditor({ open, value, accountId, saving, onClose, onSave, onDelete }: Props) {
+const norm = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
+const CUSTOM_GROUP = "Códigos personalizados";
+
+export function PresetEditor({ open, value, accountId, saving, onClose, onSave, onDelete, onDuplicate }: Props) {
   const { toast } = useToast();
   const [name, setName] = useState("");
   const [cols, setCols] = useState<string[]>([NAME_COLUMN]);
-  const [pickerOpen, setPickerOpen] = useState(false);
+  const [group, setGroup] = useState(META_COLUMN_GROUPS[0].group);
   const [search, setSearch] = useState("");
+  const [pasteOpen, setPasteOpen] = useState(false);
   const [paste, setPaste] = useState("");
   const [dragIdx, setDragIdx] = useState<number | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const ro = !!value?.readOnly;
 
   useEffect(() => {
     if (open && value) {
       setName(value.name);
       setCols(normalizeColumns(value.columns));
-      setPaste("");
       setSearch("");
+      setPaste("");
+      setPasteOpen(false);
+      setGroup(META_COLUMN_GROUPS[0].group);
     }
   }, [open, value]);
 
-  const add = (key: string) => {
-    const k = key.trim();
-    if (!k) return;
-    if (cols.includes(k)) {
-      toast({ title: "Essa coluna já está na lista" });
-      return;
-    }
-    setCols((c) => [...c, k]);
-    setSearch("");
-    setPickerOpen(false);
+  const selected = useMemo(() => new Set(cols), [cols]);
+  const customCols = useMemo(() => cols.filter((k) => k !== NAME_COLUMN && !isKnownColumn(k)), [cols]);
+
+  const toggle = (key: string) => {
+    if (ro || key === NAME_COLUMN) return;
+    setCols((c) => (c.includes(key) ? c.filter((k) => k !== key) : [...c, key]));
   };
-  const remove = (i: number) => setCols((c) => c.filter((_, j) => j !== i));
+  const remove = (key: string) => !ro && setCols((c) => c.filter((k) => k !== key));
   const move = (from: number, to: number) => {
-    if (to < 1 || to >= cols.length || from < 1) return; // "name" fica sempre em 1º
+    if (ro || from < 1 || to < 1 || to >= cols.length) return;
     setCols((c) => {
       const n = [...c];
       const [it] = n.splice(from, 1);
@@ -88,6 +86,20 @@ export function PresetEditor({ open, value, accountId, saving, onClose, onSave, 
       return n;
     });
   };
+
+  // Lista do meio: categoria escolhida, ou resultado da busca em todas
+  const q = norm(search.trim());
+  const listed = useMemo(() => {
+    if (q) {
+      return META_COLUMN_GROUPS.map((g) => ({
+        group: g.group,
+        columns: g.columns.filter((c) => norm(`${c.label} ${c.key}`).includes(q)),
+      })).filter((g) => g.columns.length);
+    }
+    if (group === CUSTOM_GROUP) return [{ group, columns: customCols.map((k) => ({ key: k, label: k })) }];
+    return META_COLUMN_GROUPS.filter((g) => g.group === group);
+  }, [q, group, customCols]);
+  const looksLikeCode = /^[a-z0-9_]+(:[a-z0-9_.]+)?$/i.test(search.trim()) && !isKnownColumn(search.trim()) && search.trim() !== NAME_COLUMN;
 
   const importLink = () => {
     const parsed = parseColumnsFromUrl(paste);
@@ -98,42 +110,123 @@ export function PresetEditor({ open, value, accountId, saving, onClose, onSave, 
     const next = normalizeColumns(parsed);
     setCols(next);
     setPaste("");
+    setPasteOpen(false);
     const unknown = next.filter((k) => !isKnownColumn(k)).length;
-    toast({
-      title: `${next.length} colunas importadas`,
-      description: unknown ? `${unknown} com código que não está no catálogo (ficaram marcadas).` : undefined,
-    });
+    toast({ title: `${next.length} colunas importadas`, description: unknown ? `${unknown} com código fora do catálogo (marcadas em amarelo).` : undefined });
   };
 
-  const looksLikeCode = /^[a-z0-9_]+(:[a-z0-9_.]+)?$/i.test(search.trim()) && !isKnownColumn(search.trim());
-  const canSave = name.trim().length > 0 && cols.length > 1 && !saving;
-  const testUrl = useMemo(() => (accountId ? buildAdsManagerUrl(accountId, cols) : null), [accountId, cols]);
+  const url = accountId ? buildAdsManagerUrl(accountId, cols) : null;
+  const canSave = !ro && name.trim().length > 0 && cols.length > 1 && !saving;
+
+  const groupsNav = [
+    ...META_COLUMN_GROUPS.map((g) => ({ group: g.group, total: g.columns.length, count: g.columns.filter((c) => selected.has(c.key)).length })),
+    ...(customCols.length ? [{ group: CUSTOM_GROUP, total: customCols.length, count: customCols.length }] : []),
+  ];
 
   return (
-    <Sheet open={open} onOpenChange={(o) => !o && onClose()}>
-      <SheetContent side="right" className="flex w-full flex-col gap-0 p-0 sm:max-w-[560px]">
-        <SheetHeader className="border-b px-6 py-4">
-          <SheetTitle>{value?.id ? `Editar · ${value.name}` : "Nova predefinição"}</SheetTitle>
-        </SheetHeader>
+    <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
+      <DialogContent className="flex h-[90vh] max-h-[880px] w-[96vw] max-w-6xl flex-col gap-0 overflow-hidden p-0">
+        {/* Cabeçalho */}
+        <div className="flex items-center gap-3 border-b px-6 py-3.5 pr-12">
+          <span className="text-xs font-bold text-gray-500">PREDEFINIÇÃO</span>
+          <DialogTitle className="sr-only">{name || "Predefinição de colunas"}</DialogTitle>
+          {ro ? (
+            <span className="text-lg font-extrabold">
+              {name} <span className="text-sm font-normal text-gray-500">· de {value?.ownerName || "outra pessoa"} (só visualizar)</span>
+            </span>
+          ) : (
+            <input
+              value={name}
+              maxLength={80}
+              autoFocus={!value?.id}
+              onChange={(e) => setName(e.target.value)}
+              placeholder="Nome (ex.: Mensagens, Compras)"
+              className="w-[380px] max-w-full border-0 border-b-2 border-dashed border-gray-200 bg-transparent px-1 py-0.5 text-lg font-extrabold outline-none focus:border-[#ff6e00]"
+            />
+          )}
+        </div>
 
-        <div className="flex-1 space-y-4 overflow-y-auto px-6 py-4">
-          <div>
-            <label className="mb-1 block text-xs font-bold text-gray-600">Nome</label>
-            <Input value={name} maxLength={80} onChange={(e) => setName(e.target.value)} placeholder="ex.: Mensagens, Compras, Leads" />
+        {/* Corpo: categorias | opções | selecionadas */}
+        <div className="grid min-h-0 flex-1 grid-cols-[180px_1fr_360px]">
+          <div className="overflow-y-auto border-r bg-[#faf8fb] px-2 py-3 text-[13px]">
+            <p className="px-2.5 pb-1 text-[11px] font-extrabold tracking-wide text-gray-500">CATEGORIAS</p>
+            {groupsNav.map((g) => (
+              <button
+                key={g.group}
+                onClick={() => (setGroup(g.group), setSearch(""))}
+                className={`flex w-full items-center justify-between gap-2 rounded-lg px-2.5 py-1.5 text-left ${
+                  !q && group === g.group ? "bg-white font-bold shadow-sm" : "text-gray-700 hover:bg-white/70"
+                }`}
+              >
+                <span className={g.group === CUSTOM_GROUP ? "text-amber-700" : ""}>{g.group}</span>
+                <small className={g.count ? "font-bold text-[#c2410c]" : "text-gray-400"}>
+                  {g.count}/{g.total}
+                </small>
+              </button>
+            ))}
           </div>
 
-          <div>
-            <label className="mb-1 block text-xs font-bold text-gray-600">
-              Colunas · {cols.length} <span className="font-normal text-gray-400">(arraste ou use as setas para mudar a ordem)</span>
-            </label>
-            <div className="overflow-hidden rounded-lg border">
+          <div className="flex min-h-0 flex-col border-r px-4 py-3">
+            <div className="relative mb-1">
+              <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" />
+              <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Buscar em todas as categorias…" className="pl-9" />
+            </div>
+            <div className="min-h-0 flex-1 overflow-y-auto">
+              {listed.map((g) => (
+                <div key={g.group}>
+                  <p className="mb-1 mt-2.5 text-[11px] font-extrabold uppercase tracking-wide text-gray-500">
+                    {g.group}
+                    {!ro && <span className="font-semibold normal-case"> · clique para marcar ou desmarcar</span>}
+                  </p>
+                  {g.columns.map((c) => {
+                    const on = selected.has(c.key);
+                    return (
+                      <button
+                        key={c.key}
+                        onClick={() => toggle(c.key)}
+                        disabled={ro}
+                        className={`flex w-full items-center gap-2.5 rounded-lg px-2 py-1.5 text-left text-[13.5px] ${on ? "bg-orange-50" : "hover:bg-gray-50"} ${
+                          ro ? "cursor-default" : ""
+                        }`}
+                      >
+                        <span
+                          className={`flex h-[17px] w-[17px] flex-shrink-0 items-center justify-center rounded-[5px] border-[1.5px] ${
+                            on ? "border-[#ff6e00] bg-[#ff6e00] text-white" : "border-gray-300"
+                          }`}
+                        >
+                          {on && <Check className="h-3 w-3" strokeWidth={3} />}
+                        </span>
+                        {c.label}
+                      </button>
+                    );
+                  })}
+                </div>
+              ))}
+              {q && !listed.length && !looksLikeCode && <p className="mt-6 text-center text-sm text-gray-500">Nenhuma coluna com esse nome.</p>}
+              {q && looksLikeCode && !ro && (
+                <button
+                  onClick={() => (toggle(search.trim()), setSearch(""))}
+                  className="mt-3 w-full rounded-lg border border-dashed border-amber-300 px-3 py-2 text-left text-[13px] text-amber-800 hover:bg-amber-50"
+                >
+                  {selected.has(search.trim()) ? "Remover" : "Usar"} o código da Meta <code className="font-bold">{search.trim()}</code>
+                </button>
+              )}
+            </div>
+          </div>
+
+          <div className="flex min-h-0 flex-col px-4 py-3">
+            <div className="mb-2 flex items-center justify-between text-xs font-extrabold text-gray-600">
+              <span>SELECIONADAS · {cols.length}</span>
+              {!ro && <span className="font-semibold text-gray-400">arraste para ordenar</span>}
+            </div>
+            <div className="min-h-0 flex-1 space-y-1 overflow-y-auto pr-1">
               {cols.map((k, i) => {
                 const fixed = i === 0;
                 const known = isKnownColumn(k);
                 return (
                   <div
                     key={k}
-                    draggable={!fixed}
+                    draggable={!ro && !fixed}
                     onDragStart={() => setDragIdx(i)}
                     onDragOver={(e) => {
                       e.preventDefault();
@@ -143,120 +236,92 @@ export function PresetEditor({ open, value, accountId, saving, onClose, onSave, 
                       }
                     }}
                     onDragEnd={() => setDragIdx(null)}
-                    className={`flex items-center gap-2 border-t px-2.5 py-1.5 text-sm first:border-t-0 ${
-                      dragIdx === i ? "bg-orange-50" : fixed ? "bg-gray-50" : "bg-white"
-                    }`}
+                    className={`flex items-center gap-2 rounded-lg border px-2 py-1.5 text-[13px] ${
+                      fixed ? "border-transparent bg-gray-50 text-gray-500" : dragIdx === i ? "border-orange-300 bg-orange-50 shadow" : "border-gray-100 bg-white"
+                    } ${!known && !fixed ? "text-amber-700" : ""}`}
+                    title={k}
                   >
-                    {fixed ? <Lock className="h-3.5 w-3.5 text-gray-300" /> : <GripVertical className="h-4 w-4 cursor-grab text-gray-300" />}
-                    <div className="min-w-0 flex-1">
-                      <div className={known ? "" : "text-amber-700"}>
-                        {columnLabel(k)}
-                        {!known && <span className="ml-1.5 text-[10px] font-bold">código personalizado</span>}
-                      </div>
-                      <code className="block truncate text-[10.5px] text-gray-400">{k}</code>
-                    </div>
-                    {!fixed && (
-                      <>
-                        <button onClick={() => move(i, i - 1)} disabled={i <= 1} className="rounded p-1 text-gray-400 hover:bg-gray-100 disabled:opacity-30" title="Subir">
-                          <ArrowUp className="h-3.5 w-3.5" />
-                        </button>
-                        <button onClick={() => move(i, i + 1)} disabled={i === cols.length - 1} className="rounded p-1 text-gray-400 hover:bg-gray-100 disabled:opacity-30" title="Descer">
-                          <ArrowDown className="h-3.5 w-3.5" />
-                        </button>
-                        <button onClick={() => remove(i)} className="rounded p-1 text-red-500 hover:bg-red-50" title="Remover">
-                          <X className="h-3.5 w-3.5" />
-                        </button>
-                      </>
+                    {fixed ? <Lock className="h-3.5 w-3.5" /> : !ro && <GripVertical className="h-4 w-4 flex-shrink-0 cursor-grab text-gray-300" />}
+                    <span className="min-w-0 flex-1 truncate">{columnLabel(k)}</span>
+                    {!fixed && !ro && (
+                      <button onClick={() => remove(k)} className="rounded p-0.5 text-gray-300 hover:bg-red-50 hover:text-red-600" title="Remover">
+                        <X className="h-3.5 w-3.5" />
+                      </button>
                     )}
                   </div>
                 );
               })}
             </div>
-
-            {!pickerOpen ? (
-              <button
-                onClick={() => setPickerOpen(true)}
-                className="mt-2 flex w-full items-center gap-1.5 rounded-lg border border-dashed px-3 py-2 text-sm text-gray-600 hover:border-gray-400"
-              >
-                <Plus className="h-4 w-4" /> Adicionar coluna…
-              </button>
-            ) : (
-              // Busca dentro do próprio painel (um popup por cima do painel fica bloqueado)
-              <div className="mt-2 overflow-hidden rounded-lg border shadow-sm">
-                <Command>
-                  <div className="flex items-center">
-                    <div className="flex-1">
-                      <CommandInput
-                        autoFocus
-                        placeholder="Buscar coluna (ex.: carrinho, ROAS, mensagem)"
-                        value={search}
-                        onValueChange={setSearch}
-                        onKeyDown={(e) => e.key === "Escape" && (e.stopPropagation(), setPickerOpen(false))}
-                      />
-                    </div>
-                    <button onClick={() => (setPickerOpen(false), setSearch(""))} className="px-3 text-xs text-gray-500 hover:text-gray-800">
-                      Fechar
-                    </button>
-                  </div>
-                  <CommandList className="max-h-72">
-                    <CommandEmpty>Nenhuma coluna com esse nome.</CommandEmpty>
-                    {META_COLUMN_GROUPS.map((g) => (
-                      <CommandGroup key={g.group} heading={g.group}>
-                        {g.columns
-                          .filter((c) => !cols.includes(c.key))
-                          .map((c) => (
-                            <CommandItem key={c.key} value={`${c.label} ${c.key}`} onSelect={() => add(c.key)}>
-                              {c.label}
-                            </CommandItem>
-                          ))}
-                      </CommandGroup>
-                    ))}
-                    {looksLikeCode && (
-                      <CommandGroup heading="Código da Meta">
-                        <CommandItem value={`codigo ${search}`} onSelect={() => add(search)}>
-                          Usar o código <code className="ml-1">{search.trim()}</code>
-                        </CommandItem>
-                      </CommandGroup>
-                    )}
-                  </CommandList>
-                </Command>
-              </div>
-            )}
-          </div>
-
-          <div className="rounded-lg bg-[#f6f3f7] p-3">
-            <label className="mb-1.5 flex items-center gap-1.5 text-xs font-bold text-gray-700">
-              <ClipboardPaste className="h-3.5 w-3.5" /> Colar link do Gerenciador
-            </label>
-            <p className="mb-2 text-xs text-gray-500">Cola um link com <code>columns=</code> e as colunas desta lista são trocadas pelas do link, na mesma ordem.</p>
-            <div className="flex gap-2">
-              <Input value={paste} onChange={(e) => setPaste(e.target.value)} placeholder="https://adsmanager.facebook.com/…&columns=…" className="bg-white" />
-              <Button variant="outline" onClick={importLink} disabled={!paste.trim()}>
-                Importar
-              </Button>
-            </div>
           </div>
         </div>
 
-        <div className="flex items-center gap-2 border-t px-6 py-4">
-          <Button className="flex-1 bg-[#ff6e00] hover:bg-[#ff6e00]/90" disabled={!canSave} onClick={() => onSave({ id: value?.id, name: name.trim(), columns: cols })}>
-            {saving ? "Salvando..." : "Salvar"}
-          </Button>
-          {testUrl && (
+        {/* Prévia dos cabeçalhos */}
+        <div className="border-t bg-[#faf8fb] px-6 py-2.5">
+          <p className="mb-1.5 text-[11px] font-extrabold tracking-wide text-gray-500">PRÉVIA · como as colunas vão aparecer no Gerenciador</p>
+          <div className="flex overflow-x-auto rounded-lg border bg-white">
+            {cols.map((k, i) => (
+              <span
+                key={k}
+                className={`whitespace-nowrap border-r px-2.5 py-1.5 text-[11px] font-semibold last:border-r-0 ${isKnownColumn(k) || i === 0 ? "text-gray-700" : "text-amber-700"}`}
+              >
+                {i === 0 ? "Campanha" : columnLabel(k)}
+              </span>
+            ))}
+          </div>
+        </div>
+
+        {/* Colar link */}
+        {pasteOpen && !ro && (
+          <div className="flex items-center gap-2 border-t px-6 py-2.5">
+            <Input
+              autoFocus
+              value={paste}
+              onChange={(e) => setPaste(e.target.value)}
+              onKeyDown={(e) => e.key === "Enter" && importLink()}
+              placeholder="Cole o link do Gerenciador (com columns=…). As colunas acima são trocadas pelas do link."
+            />
+            <Button variant="outline" onClick={importLink} disabled={!paste.trim()}>
+              Importar
+            </Button>
+            <Button variant="ghost" onClick={() => setPasteOpen(false)}>
+              Fechar
+            </Button>
+          </div>
+        )}
+
+        {/* Rodapé */}
+        <div className="flex items-center gap-2 border-t px-6 py-3">
+          {ro ? (
+            <Button className="bg-[#ff6e00] hover:bg-[#ff6e00]/90" onClick={() => value && onDuplicate?.(value)}>
+              <Copy className="mr-1.5 h-4 w-4" /> Duplicar para editar
+            </Button>
+          ) : (
+            <Button className="bg-[#ff6e00] px-6 hover:bg-[#ff6e00]/90" disabled={!canSave} onClick={() => onSave({ id: value?.id, name: name.trim(), columns: cols })}>
+              {saving ? "Salvando..." : "Salvar"}
+            </Button>
+          )}
+          {url && (
             <Button variant="outline" asChild>
-              <a href={testUrl} target="_blank" rel="noopener noreferrer">
-                Testar <ExternalLink className="ml-1 h-3.5 w-3.5" />
+              <a href={url} target="_blank" rel="noopener noreferrer">
+                Testar no Gerenciador <ExternalLink className="ml-1 h-3.5 w-3.5" />
               </a>
             </Button>
           )}
-          <Button variant="ghost" onClick={onClose}>
-            Cancelar
-          </Button>
-          {value?.id && onDelete && (
-            <Button variant="ghost" className="text-red-600 hover:bg-red-50 hover:text-red-700" onClick={() => setConfirmDelete(true)}>
-              Excluir
+          {!ro && !pasteOpen && (
+            <Button variant="ghost" className="text-gray-600" onClick={() => setPasteOpen(true)}>
+              <ClipboardPaste className="mr-1.5 h-4 w-4" /> Colar link do Gerenciador
             </Button>
           )}
+          <div className="ml-auto flex items-center gap-1">
+            {!ro && value?.id && onDelete && (
+              <Button variant="ghost" className="text-red-600 hover:bg-red-50 hover:text-red-700" onClick={() => setConfirmDelete(true)}>
+                Excluir
+              </Button>
+            )}
+            <Button variant="ghost" onClick={onClose}>
+              {ro ? "Fechar" : "Cancelar"}
+            </Button>
+          </div>
         </div>
 
         <AlertDialog open={confirmDelete} onOpenChange={setConfirmDelete}>
@@ -273,7 +338,7 @@ export function PresetEditor({ open, value, accountId, saving, onClose, onSave, 
             </AlertDialogFooter>
           </AlertDialogContent>
         </AlertDialog>
-      </SheetContent>
-    </Sheet>
+      </DialogContent>
+    </Dialog>
   );
 }

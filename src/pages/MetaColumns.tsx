@@ -2,13 +2,20 @@
 // Todos veem todas as predefinições; cada pessoa só edita as suas (regra também no banco).
 import { useEffect, useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Check, ChevronsUpDown, Copy, ExternalLink, Plus } from "lucide-react";
+import { Check, Copy, ExternalLink, Eye, MoreHorizontal, Pencil, Plus, Search } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
-import { buildAdsManagerUrl, columnLabel, isKnownColumn, normalizeColumns } from "@/components/meta-columns/catalog";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import { buildAdsManagerUrl, normalizeColumns } from "@/components/meta-columns/catalog";
 import { PresetEditor, type EditorValue } from "@/components/meta-columns/PresetEditor";
 
 interface Preset {
@@ -32,6 +39,14 @@ interface ClientOpt {
 // A tabela é nova e ainda não está nos tipos gerados do Supabase
 const presetsTable = () => (supabase as any).from("meta_column_presets");
 const STORAGE_KEY = "muran-colunas-meta:cliente";
+const RECENT_KEY = "muran-colunas-meta:recentes";
+const readRecent = (): string[] => {
+  try {
+    return JSON.parse(localStorage.getItem(RECENT_KEY) || "[]");
+  } catch {
+    return [];
+  }
+};
 
 export default function MetaColumns() {
   const { toast } = useToast();
@@ -106,16 +121,22 @@ export default function MetaColumns() {
     if (!accountId || !client.accounts.some((a) => a.account_id === accountId)) setAccountId(client.accounts[0]?.account_id || null);
   }, [client, accountId]);
 
+  const [recent, setRecent] = useState<string[]>(readRecent);
   const chooseClient = (id: string) => {
     setClientId(id);
     setAccountId(null);
     setClientOpen(false);
+    const next = [id, ...recent.filter((r) => r !== id)].slice(0, 6);
+    setRecent(next);
     try {
       localStorage.setItem(STORAGE_KEY, id);
+      localStorage.setItem(RECENT_KEY, JSON.stringify(next));
     } catch {
       /* sem problema */
     }
   };
+  const recentClients = recent.map((id) => clients.find((c) => c.id === id)).filter(Boolean) as ClientOpt[];
+  const account = client?.accounts.find((a) => a.account_id === accountId) || null;
 
   const [onlyMine, setOnlyMine] = useState(false);
   const shown = useMemo(() => (onlyMine ? presets.filter((p) => p.created_by === userId) : presets), [presets, onlyMine, userId]);
@@ -165,35 +186,42 @@ export default function MetaColumns() {
     }
   };
 
+  const openPreset = (p: Preset, mine: boolean) =>
+    setEditing(
+      mine
+        ? { id: p.id, name: p.name, columns: p.columns }
+        : { id: p.id, name: p.name, columns: p.columns, readOnly: true, ownerName: names[p.created_by] || "outra pessoa" }
+    );
+  const duplicate = (v: { name: string; columns: string[] }) => setEditing({ name: `Cópia de ${v.name}`.slice(0, 80), columns: v.columns });
+
   return (
     <div className="container mx-auto space-y-5 p-4 text-[#2a1f2b]">
       <div>
         <h1 className="text-2xl font-bold text-[#321e32] md:text-3xl">Colunas Meta</h1>
-        <p className="text-sm text-gray-500">
-          Escolha o cliente e abra o Gerenciador de Anúncios já com as colunas certas. Todos veem todas as predefinições; cada um edita só as suas.
-        </p>
+        <p className="text-sm text-gray-500">Escolha o cliente e abra o Gerenciador já com as colunas certas.</p>
       </div>
 
-      {/* Cliente e conta */}
-      <div className="flex flex-wrap items-center gap-3 rounded-xl border border-[#eee6ee] bg-white p-4">
-        <span className="text-xs font-bold text-gray-600">Cliente</span>
+      {/* Cliente, recentes e conta */}
+      <div className="space-y-3 rounded-2xl border border-[#eee6ee] bg-white p-4 md:p-5">
         <Popover open={clientOpen} onOpenChange={setClientOpen}>
           <PopoverTrigger asChild>
-            <button className="flex min-w-[300px] items-center justify-between gap-2 rounded-lg border-2 border-[#ff6e00]/70 px-3 py-2 text-left font-semibold">
-              {client ? client.name : <span className="font-normal text-gray-400">Escolha um cliente…</span>}
-              <ChevronsUpDown className="h-4 w-4 text-gray-400" />
+            <button className="flex w-full items-center gap-3 rounded-xl border-2 border-[#ff6e00]/80 px-4 py-3 text-left">
+              <Search className="h-5 w-5 text-gray-400" />
+              {client ? <b className="text-[17px]">{client.name}</b> : <span className="text-base text-gray-400">Buscar cliente…</span>}
+              {client && <span className="ml-auto text-sm text-gray-400">trocar cliente ▾</span>}
             </button>
           </PopoverTrigger>
-          <PopoverContent className="w-[340px] p-0" align="start">
+          <PopoverContent className="w-[var(--radix-popover-trigger-width)] p-0" align="start">
             <Command>
-              <CommandInput placeholder="Buscar cliente…" />
-              <CommandList>
+              <CommandInput placeholder="Digite o nome do cliente…" />
+              <CommandList className="max-h-80">
                 <CommandEmpty>Nenhum cliente com conta Meta.</CommandEmpty>
                 <CommandGroup>
                   {clients.map((c) => (
                     <CommandItem key={c.id} value={c.name} onSelect={() => chooseClient(c.id)}>
                       <Check className={`mr-2 h-4 w-4 ${c.id === clientId ? "opacity-100" : "opacity-0"}`} />
                       {c.name}
+                      {c.accounts.length > 1 && <span className="ml-auto text-xs text-gray-400">{c.accounts.length} contas</span>}
                     </CommandItem>
                   ))}
                 </CommandGroup>
@@ -202,114 +230,119 @@ export default function MetaColumns() {
           </PopoverContent>
         </Popover>
 
-        {client && (
-          <>
-            <span className="text-xs font-bold text-gray-600">Conta</span>
-            <div className="flex flex-wrap gap-1.5">
-              {client.accounts.map((a) => (
-                <button
-                  key={a.account_id}
-                  onClick={() => setAccountId(a.account_id)}
-                  className={`rounded-full border px-3 py-1 text-[13px] ${
-                    a.account_id === accountId ? "border-[#321e32] bg-[#321e32] text-white" : "border-gray-200 hover:border-gray-400"
-                  }`}
-                >
-                  {a.account_name || a.account_id}
-                </button>
-              ))}
-            </div>
-          </>
+        {recentClients.length > 0 && (
+          <div className="flex flex-wrap items-center gap-1.5 text-[13px]">
+            <span className="mr-1 text-gray-500">Recentes:</span>
+            {recentClients.map((c) => (
+              <button
+                key={c.id}
+                onClick={() => chooseClient(c.id)}
+                className={`rounded-full border px-3 py-1 ${c.id === clientId ? "border-[#321e32] bg-[#321e32] text-white" : "border-gray-200 bg-white hover:border-gray-400"}`}
+              >
+                {c.name}
+              </button>
+            ))}
+          </div>
+        )}
+
+        {client && client.accounts.length > 1 && (
+          <div className="flex flex-wrap items-center gap-1.5 text-[13px]">
+            <span className="mr-1 text-gray-500">Conta:</span>
+            {client.accounts.map((a) => (
+              <button
+                key={a.account_id}
+                onClick={() => setAccountId(a.account_id)}
+                className={`rounded-lg px-3 py-1.5 ${
+                  a.account_id === accountId ? "border-2 border-[#321e32] font-bold text-[#321e32]" : "border border-gray-200 text-gray-700 hover:border-gray-400"
+                }`}
+              >
+                {a.account_id === accountId && "● "}
+                {a.account_name || a.account_id}
+              </button>
+            ))}
+          </div>
         )}
       </div>
 
       {/* Predefinições */}
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 className="font-bold">Predefinições de colunas</h2>
-        <div className="flex items-center gap-2">
-          <div className="flex rounded-lg bg-gray-100 p-0.5 text-[13px]">
-            {[
-              [false, "Todas"],
-              [true, "Só as minhas"],
-            ].map(([v, l]) => (
-              <button
-                key={String(v)}
-                onClick={() => setOnlyMine(v as boolean)}
-                className={`rounded-md px-3 py-1 ${onlyMine === v ? "bg-white font-semibold shadow-sm" : ""}`}
-              >
-                {l as string}
-              </button>
-            ))}
-          </div>
-          <Button className="bg-[#ff6e00] hover:bg-[#ff6e00]/90" onClick={() => setEditing({ name: "", columns: [] })}>
-            <Plus className="mr-1 h-4 w-4" /> Nova predefinição
-          </Button>
+        <h2 className="text-[15px] font-bold">
+          {account ? `Abrir ${account.account_name || client?.name} com…` : "Escolha um cliente para abrir o Gerenciador"}
+        </h2>
+        <div className="flex rounded-lg bg-gray-100 p-0.5 text-[13px]">
+          {[
+            [false, "Todas"],
+            [true, "Só as minhas"],
+          ].map(([v, l]) => (
+            <button key={String(v)} onClick={() => setOnlyMine(v as boolean)} className={`rounded-md px-3 py-1 ${onlyMine === v ? "bg-white font-semibold shadow-sm" : ""}`}>
+              {l as string}
+            </button>
+          ))}
         </div>
       </div>
 
-      {!client && <p className="text-sm text-amber-700">Escolha um cliente acima para liberar os botões de abrir no Gerenciador.</p>}
-
       {isLoading ? (
         <p className="text-sm text-gray-500">Carregando…</p>
-      ) : shown.length === 0 ? (
-        <div className="rounded-xl border border-dashed py-12 text-center text-gray-500">
-          {onlyMine ? "Você ainda não criou nenhuma predefinição." : "Nenhuma predefinição ainda."}
-        </div>
       ) : (
-        <div className="grid gap-3.5 md:grid-cols-2 xl:grid-cols-3">
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
           {shown.map((p) => {
             const mine = p.created_by === userId;
-            const cols = normalizeColumns(p.columns).slice(1); // sem "name"
+            const n = normalizeColumns(p.columns).length - 1;
             const url = accountId ? buildAdsManagerUrl(accountId, p.columns) : null;
             return (
-              <div key={p.id} className="flex flex-col rounded-xl border border-[#eee6ee] bg-white p-4">
+              <div key={p.id} className="flex flex-col gap-1 rounded-2xl border border-[#eee6ee] bg-white p-4">
                 <div className="flex items-start justify-between gap-2">
-                  <div className="min-w-0">
-                    <b className="block truncate text-[15.5px]">{p.name}</b>
-                    <span className={`text-xs ${mine ? "font-bold text-orange-700" : "text-gray-500"}`}>
-                      {mine ? "Sua" : `de ${names[p.created_by] || "alguém da equipe"}`}
-                    </span>
-                  </div>
-                  <span className="whitespace-nowrap text-xs text-gray-500">{cols.length} colunas</span>
+                  <b className="min-w-0 truncate text-base">{p.name}</b>
+                  <DropdownMenu>
+                    <DropdownMenuTrigger asChild>
+                      <button className="-mr-1 -mt-1 rounded-md p-1 text-gray-400 hover:bg-gray-100 hover:text-gray-700" aria-label="Mais opções">
+                        <MoreHorizontal className="h-4 w-4" />
+                      </button>
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent align="end">
+                      <DropdownMenuItem onClick={() => openPreset(p, mine)}>
+                        {mine ? <Pencil className="mr-2 h-4 w-4" /> : <Eye className="mr-2 h-4 w-4" />}
+                        {mine ? "Editar colunas" : "Ver colunas"}
+                      </DropdownMenuItem>
+                      {!mine && (
+                        <DropdownMenuItem onClick={() => duplicate(p)}>
+                          <Plus className="mr-2 h-4 w-4" /> Duplicar para editar
+                        </DropdownMenuItem>
+                      )}
+                      <DropdownMenuSeparator />
+                      <DropdownMenuItem disabled={!url} onClick={() => copyLink(p)}>
+                        <Copy className="mr-2 h-4 w-4" /> Copiar link
+                      </DropdownMenuItem>
+                    </DropdownMenuContent>
+                  </DropdownMenu>
                 </div>
-                <div className="mt-2.5 flex flex-wrap gap-1.5">
-                  {cols.slice(0, 7).map((k) => (
-                    <span key={k} className={`rounded-md px-2 py-0.5 text-[11px] ${isKnownColumn(k) ? "bg-[#f6f3f7] text-gray-600" : "bg-amber-50 text-amber-700"}`}>
-                      {columnLabel(k)}
-                    </span>
-                  ))}
-                  {cols.length > 7 && <span className="rounded-md bg-[#f6f3f7] px-2 py-0.5 text-[11px] text-gray-600">+{cols.length - 7}</span>}
-                </div>
-                <div className="mt-auto flex items-center gap-1 pt-3">
-                  {url ? (
-                    <a
-                      href={url}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="flex flex-1 items-center justify-center gap-1 rounded-lg bg-[#321e32] py-2 text-[13px] font-bold text-white hover:bg-[#321e32]/90"
-                    >
-                      Abrir no Gerenciador <ExternalLink className="h-3.5 w-3.5" />
-                    </a>
-                  ) : (
-                    <span className="flex-1 rounded-lg bg-gray-100 py-2 text-center text-[13px] font-semibold text-gray-400">Escolha um cliente</span>
-                  )}
-                  {mine ? (
-                    <Button variant="ghost" size="sm" onClick={() => setEditing({ id: p.id, name: p.name, columns: p.columns })}>
-                      Editar
-                    </Button>
-                  ) : (
-                    <Button variant="ghost" size="sm" onClick={() => setEditing({ name: `Cópia de ${p.name}`.slice(0, 80), columns: p.columns })}>
-                      Duplicar
-                    </Button>
-                  )}
-                  <Button variant="ghost" size="sm" disabled={!url} onClick={() => copyLink(p)} title="Copiar link">
-                    <Copy className="h-3.5 w-3.5" />
-                  </Button>
-                </div>
+                <span className="text-xs text-gray-500">
+                  {mine ? <b className="text-[#c2410c]">Sua</b> : `de ${names[p.created_by] || "alguém da equipe"}`} · {n} colunas
+                </span>
+                {url ? (
+                  <a
+                    href={url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="mt-2.5 flex items-center justify-center gap-1.5 rounded-xl bg-[#321e32] py-2.5 text-sm font-extrabold text-white hover:bg-[#321e32]/90"
+                  >
+                    Abrir <ExternalLink className="h-3.5 w-3.5" />
+                  </a>
+                ) : (
+                  <span className="mt-2.5 rounded-xl bg-gray-100 py-2.5 text-center text-sm font-semibold text-gray-400">Escolha um cliente</span>
+                )}
               </div>
             );
           })}
+          <button
+            onClick={() => setEditing({ name: "", columns: [] })}
+            className="flex min-h-[132px] items-center justify-center gap-1.5 rounded-2xl border-2 border-dashed border-gray-200 text-sm font-bold text-gray-500 hover:border-[#ff6e00]/60 hover:text-[#c2410c]"
+          >
+            <Plus className="h-4 w-4" /> Nova predefinição
+          </button>
         </div>
       )}
+      {!isLoading && onlyMine && shown.length === 0 && <p className="text-sm text-gray-500">Você ainda não criou nenhuma predefinição.</p>}
 
       <PresetEditor
         open={!!editing}
@@ -319,6 +352,7 @@ export default function MetaColumns() {
         onClose={() => setEditing(null)}
         onSave={(v) => save.mutate(v)}
         onDelete={(id) => del.mutate(id)}
+        onDuplicate={(v) => duplicate(v)}
       />
     </div>
   );
