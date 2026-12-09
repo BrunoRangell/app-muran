@@ -1,6 +1,6 @@
 // Revisão Diária v2 — página nova em teste, ao lado da atual (/revisao-diaria-avancada).
 // Lê os mesmos dados da página atual; não altera nada dela.
-import { useMemo, useState } from "react";
+import { lazy, Suspense, useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { formatDistanceToNow } from "date-fns";
 import { ptBR } from "date-fns/locale";
@@ -12,6 +12,25 @@ import { usePlatformBatchReviews } from "@/components/improved-reviews/hooks/use
 import { RecentlyReviewedProvider } from "@/components/improved-reviews/context/RecentlyReviewedContext";
 import { ImprovedLoadingState } from "@/components/improved-reviews/common/ImprovedLoadingState";
 import { ReviewCardV2 } from "@/components/revisao-v2/ReviewCardV2";
+
+// Abas Orçamentos e Personalizados: os mesmos componentes da página atual, sem alteração
+const BudgetManagerTab = lazy(() =>
+  import("@/components/improved-reviews/tabs/BudgetManagerTab").then((m) => ({ default: m.BudgetManagerTab }))
+);
+const CustomBudgetTab = lazy(() =>
+  import("@/components/improved-reviews/tabs/CustomBudgetTab").then((m) => ({ default: m.CustomBudgetTab }))
+);
+
+type Tab = "revisao" | "orcamentos" | "personalizados";
+const TABS: { id: Tab; label: string }[] = [
+  { id: "revisao", label: "Revisão" },
+  { id: "orcamentos", label: "Orçamentos" },
+  { id: "personalizados", label: "Personalizados" },
+];
+const tabFromHash = (): Tab => {
+  const h = window.location.hash.replace("#", "");
+  return h === "orcamentos" || h === "personalizados" ? h : "revisao";
+};
 import {
   daysLeftInMonth,
   getBalanceView,
@@ -42,6 +61,17 @@ export default function DailyReviewV2() {
     setBudgetCalculationMode,
   } = useAllPlatformsData();
   const { lastMetaReviewTime, lastGoogleReviewTime } = usePlatformBatchReviews();
+
+  const [tab, setTab] = useState<Tab>(tabFromHash);
+  useEffect(() => {
+    const onHash = () => setTab(tabFromHash());
+    window.addEventListener("hashchange", onHash);
+    return () => window.removeEventListener("hashchange", onHash);
+  }, []);
+  const goTab = (t: Tab) => {
+    setTab(t);
+    window.history.replaceState(null, "", t === "revisao" ? window.location.pathname : `#${t}`);
+  };
 
   const [query, setQuery] = useState("");
   const [issue, setIssue] = useState<IssueFilter>("");
@@ -125,16 +155,30 @@ export default function DailyReviewV2() {
             </p>
           </div>
           <div className="flex gap-1 text-sm font-semibold">
-            <span className="rounded-lg bg-[#ff6e00] px-3 py-1.5 text-white">Revisão</span>
-            <Link to="/revisao-diaria-avancada#budgets" className="rounded-lg px-3 py-1.5 text-gray-700 hover:bg-gray-100">
-              Orçamentos
-            </Link>
-            <Link to="/revisao-diaria-avancada#custom-budgets" className="rounded-lg px-3 py-1.5 text-gray-700 hover:bg-gray-100">
-              Personalizados
-            </Link>
+            {TABS.map((t) => (
+              <button
+                key={t.id}
+                onClick={() => goTab(t.id)}
+                className={`rounded-lg px-3 py-1.5 ${tab === t.id ? "bg-[#ff6e00] text-white" : "text-gray-700 hover:bg-gray-100"}`}
+              >
+                {t.label}
+              </button>
+            ))}
           </div>
         </div>
 
+        {tab === "orcamentos" && (
+          <Suspense fallback={<ImprovedLoadingState />}>
+            <BudgetManagerTab />
+          </Suspense>
+        )}
+        {tab === "personalizados" && (
+          <Suspense fallback={<ImprovedLoadingState />}>
+            <CustomBudgetTab />
+          </Suspense>
+        )}
+
+        {tab === "revisao" && (<>
         <div className="relative">
           <Search className="pointer-events-none absolute left-4 top-1/2 h-5 w-5 -translate-y-1/2 text-gray-400" />
           <input
@@ -255,6 +299,7 @@ export default function DailyReviewV2() {
             })}
           </div>
         )}
+        </>)}
       </div>
     </RecentlyReviewedProvider>
   );
