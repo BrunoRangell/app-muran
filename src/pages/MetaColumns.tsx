@@ -284,18 +284,36 @@ export default function MetaColumns() {
       {isLoading ? (
         <p className="text-sm text-gray-500">Carregando…</p>
       ) : (
-        <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+        <div className="space-y-3">
           {shown.map((p) => {
             const mine = p.created_by === userId;
-            const n = normalizeColumns(p.columns).length - 1;
+            const all = normalizeColumns(p.columns);
             const url = accountId ? buildAdsManagerUrl(accountId, p.columns) : null;
             return (
-              <div key={p.id} className="flex flex-col gap-1 rounded-2xl border border-[#eee6ee] bg-white p-4">
-                <div className="flex items-start justify-between gap-2">
-                  <b className="min-w-0 truncate text-base">{p.name}</b>
+              <div key={p.id} className="rounded-2xl border border-[#eee6ee] bg-white p-4">
+                {/* Linha de cima: nome e ações */}
+                <div className="flex flex-wrap items-center gap-3">
+                  <div className="min-w-0 flex-1">
+                    <b className="block truncate text-base">{p.name}</b>
+                    <span className="text-xs text-gray-500">
+                      {mine ? <b className="text-[#c2410c]">Sua</b> : `de ${names[p.created_by] || "alguém da equipe"}`} · {all.length - 1} colunas
+                    </span>
+                  </div>
+                  {url ? (
+                    <a
+                      href={url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="flex items-center gap-1.5 rounded-xl bg-[#321e32] px-6 py-2.5 text-sm font-extrabold text-white hover:bg-[#321e32]/90"
+                    >
+                      Abrir <ExternalLink className="h-3.5 w-3.5" />
+                    </a>
+                  ) : (
+                    <span className="rounded-xl bg-gray-100 px-5 py-2.5 text-sm font-semibold text-gray-400">Escolha um cliente</span>
+                  )}
                   <DropdownMenu>
                     <DropdownMenuTrigger asChild>
-                      <button className="-mr-1 -mt-1 rounded-md p-1 text-gray-400 hover:bg-gray-100 hover:text-gray-700" aria-label="Mais opções">
+                      <button className="rounded-md p-2 text-gray-400 hover:bg-gray-100 hover:text-gray-700" aria-label="Mais opções">
                         <MoreHorizontal className="h-4 w-4" />
                       </button>
                     </DropdownMenuTrigger>
@@ -316,18 +334,16 @@ export default function MetaColumns() {
                     </DropdownMenuContent>
                   </DropdownMenu>
                 </div>
-                <span className="text-xs text-gray-500">
-                  {mine ? <b className="text-[#c2410c]">Sua</b> : `de ${names[p.created_by] || "alguém da equipe"}`} · {n} colunas
-                </span>
+
                 {/* Prévia: os cabeçalhos como aparecem no Gerenciador, lado a lado, rolando para o lado */}
-                <div className="meta-preview mt-2 overflow-x-auto rounded-lg border border-gray-200 bg-white pb-0.5">
+                <div className="meta-preview mt-3 overflow-x-auto rounded-lg border border-gray-200 bg-[#fbfafc]">
                   <div className="flex w-max">
-                    {normalizeColumns(p.columns).map((k, i) => (
+                    {all.map((k, i) => (
                       <div
                         key={k}
                         title={k}
-                        className={`flex h-[50px] items-end border-r border-gray-200 px-2 py-1.5 text-[11px] font-semibold leading-tight last:border-r-0 ${
-                          i === 0 ? "sticky left-0 z-10 w-[92px] bg-white text-left shadow-[2px_0_0_0_#e5e7eb]" : "w-[96px] justify-end text-right"
+                        className={`flex h-[54px] items-end border-r border-gray-200 px-2.5 py-1.5 text-[11.5px] font-semibold leading-tight last:border-r-0 ${
+                          i === 0 ? "sticky left-0 z-10 w-[110px] bg-white text-left shadow-[2px_0_0_0_#e5e7eb]" : "w-[112px] justify-end bg-white text-right"
                         } ${i > 0 && !isKnownColumn(k) ? "text-amber-700" : "text-gray-700"}`}
                       >
                         <span className="line-clamp-3">{i === 0 ? "Campanha" : columnLabel(k)}</span>
@@ -335,24 +351,12 @@ export default function MetaColumns() {
                     ))}
                   </div>
                 </div>
-                {url ? (
-                  <a
-                    href={url}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="mt-2.5 flex items-center justify-center gap-1.5 rounded-xl bg-[#321e32] py-2.5 text-sm font-extrabold text-white hover:bg-[#321e32]/90"
-                  >
-                    Abrir <ExternalLink className="h-3.5 w-3.5" />
-                  </a>
-                ) : (
-                  <span className="mt-2.5 rounded-xl bg-gray-100 py-2.5 text-center text-sm font-semibold text-gray-400">Escolha um cliente</span>
-                )}
               </div>
             );
           })}
           <button
             onClick={() => setEditing({ name: "", columns: [] })}
-            className="flex min-h-[170px] items-center justify-center gap-1.5 rounded-2xl border-2 border-dashed border-gray-200 text-sm font-bold text-gray-500 hover:border-[#ff6e00]/60 hover:text-[#c2410c]"
+            className="flex w-full items-center justify-center gap-1.5 rounded-2xl border-2 border-dashed border-gray-200 py-4 text-sm font-bold text-gray-500 hover:border-[#ff6e00]/60 hover:text-[#c2410c]"
           >
             <Plus className="h-4 w-4" /> Nova predefinição
           </button>
