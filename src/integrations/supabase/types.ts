@@ -1108,6 +1108,34 @@ export type Database = {
         }
         Relationships: []
       }
+      meta_column_presets: {
+        Row: {
+          columns: string[]
+          created_at: string
+          created_by: string
+          id: string
+          name: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          columns?: string[]
+          created_at?: string
+          created_by?: string
+          id?: string
+          name: string
+          updated_at?: string
+        }
+        Update: {
+          columns?: string[]
+          created_at?: string
+          created_by?: string
+          id?: string
+          name?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
       meta_token_metadata: {
         Row: {
           created_at: string
