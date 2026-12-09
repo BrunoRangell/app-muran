@@ -67,6 +67,7 @@ const OnboardingMoved = lazyWithTimeout(() => import("@/pages/OnboardingMoved"))
 const AudienceCreator = lazyWithTimeout(() => import("@/pages/AudienceCreator"));
 const ReportMoved = lazyWithTimeout(() => import("@/pages/ReportMoved"));
 const AnunciosAtivos = lazyWithTimeout(() => import("@/pages/AnunciosAtivos"));
+const MetaColumns = lazyWithTimeout(() => import("@/pages/MetaColumns"));
 const OAuthConsent = lazyWithTimeout(() => import("@/pages/OAuthConsent"));
 
 function App() {
@@ -160,6 +161,7 @@ function App() {
 
           {/* Relatórios de Tráfego — modelo único, sem editor */}
           <Route path="/anuncios-ativos" element={<AnunciosAtivos />} />
+          <Route path="/colunas-meta" element={<MetaColumns />} />
 
 
 

@@ -13,7 +13,8 @@ import {
   Wallet,
   UserPlus,
   Target,
-  Megaphone
+  Megaphone,
+  Columns3
 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useEffect, useState } from "react";
@@ -49,6 +50,7 @@ const adminMenuItems: MenuItem[] = [
   { icon: Users, label: "Equipe", path: "/equipe" },
   { icon: BarChart3, label: "Revisão Diária", path: "/revisao-diaria-avancada" },
   { icon: Megaphone, label: "Anúncios Ativos", path: "/anuncios-ativos" },
+  { icon: Columns3, label: "Colunas Meta", path: "/colunas-meta" },
 ];
 
 const regularMenuItems: MenuItem[] = [
@@ -58,6 +60,7 @@ const regularMenuItems: MenuItem[] = [
   { icon: Users, label: "Equipe", path: "/equipe" },
   { icon: BarChart3, label: "Revisão Diária", path: "/revisao-diaria-avancada" },
   { icon: Megaphone, label: "Anúncios Ativos", path: "/anuncios-ativos" },
+  { icon: Columns3, label: "Colunas Meta", path: "/colunas-meta" },
 ];
 
 export const Sidebar = ({ onMobileItemClick }: SidebarProps) => {
