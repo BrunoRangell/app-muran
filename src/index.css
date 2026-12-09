@@ -215,7 +215,8 @@
 }
 
 /* Colunas Meta: barra de rolagem horizontal sempre visível na prévia da tabela */
-.meta-preview::-webkit-scrollbar { height: 10px; }
-.meta-preview::-webkit-scrollbar-track { background: #f3f0f4; border-radius: 8px; }
-.meta-preview::-webkit-scrollbar-thumb { background: #c9bcc9; border-radius: 8px; }
+.meta-preview { scrollbar-width: thin; scrollbar-color: #ddd3dd transparent; padding-bottom: 6px; }
+.meta-preview::-webkit-scrollbar { height: 6px; }
+.meta-preview::-webkit-scrollbar-track { background: transparent; margin: 0 8px; }
+.meta-preview::-webkit-scrollbar-thumb { background: #e2d9e2; border-radius: 8px; }
 .meta-preview::-webkit-scrollbar-thumb:hover { background: #a597a5; }

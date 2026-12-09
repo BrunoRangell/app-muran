@@ -15,7 +15,8 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { buildAdsManagerUrl, columnLabel, isKnownColumn, normalizeColumns } from "@/components/meta-columns/catalog";
+import { buildAdsManagerUrl, normalizeColumns } from "@/components/meta-columns/catalog";
+import { ColumnStrip } from "@/components/meta-columns/ColumnStrip";
 import { PresetEditor, type EditorValue } from "@/components/meta-columns/PresetEditor";
 
 interface Preset {
@@ -269,6 +270,7 @@ export default function MetaColumns() {
         <h2 className="text-[15px] font-bold">
           {account ? `Abrir ${account.account_name || client?.name} com…` : "Escolha um cliente para abrir o Gerenciador"}
         </h2>
+        <div className="flex items-center gap-2">
         <div className="flex rounded-lg bg-gray-100 p-0.5 text-[13px]">
           {[
             [false, "Todas"],
@@ -278,6 +280,13 @@ export default function MetaColumns() {
               {l as string}
             </button>
           ))}
+          </div>
+          <button
+            onClick={() => setEditing({ name: "", columns: [] })}
+            className="flex items-center gap-1.5 rounded-lg bg-[#ff6e00] px-4 py-2 text-sm font-bold text-white shadow-sm hover:bg-[#e56300]"
+          >
+            <Plus className="h-4 w-4" /> Nova predefinição
+          </button>
         </div>
       </div>
 
@@ -335,31 +344,10 @@ export default function MetaColumns() {
                   </DropdownMenu>
                 </div>
 
-                {/* Prévia: os cabeçalhos como aparecem no Gerenciador, lado a lado, rolando para o lado */}
-                <div className="meta-preview mt-3 overflow-x-auto rounded-lg border border-gray-200 bg-[#fbfafc]">
-                  <div className="flex w-max">
-                    {all.map((k, i) => (
-                      <div
-                        key={k}
-                        title={k}
-                        className={`flex h-[54px] items-end border-r border-gray-200 px-2.5 py-1.5 text-[11.5px] font-semibold leading-tight last:border-r-0 ${
-                          i === 0 ? "sticky left-0 z-10 w-[110px] bg-white text-left shadow-[2px_0_0_0_#e5e7eb]" : "w-[112px] justify-end bg-white text-right"
-                        } ${i > 0 && !isKnownColumn(k) ? "text-amber-700" : "text-gray-700"}`}
-                      >
-                        <span className="line-clamp-3">{i === 0 ? "Campanha" : columnLabel(k)}</span>
-                      </div>
-                    ))}
-                  </div>
-                </div>
+                <ColumnStrip columns={all} onViewAll={() => openPreset(p, mine)} />
               </div>
             );
           })}
-          <button
-            onClick={() => setEditing({ name: "", columns: [] })}
-            className="flex w-full items-center justify-center gap-1.5 rounded-2xl border-2 border-dashed border-gray-200 py-4 text-sm font-bold text-gray-500 hover:border-[#ff6e00]/60 hover:text-[#c2410c]"
-          >
-            <Plus className="h-4 w-4" /> Nova predefinição
-          </button>
         </div>
       )}
       {!isLoading && onlyMine && shown.length === 0 && <p className="text-sm text-gray-500">Você ainda não criou nenhuma predefinição.</p>}
