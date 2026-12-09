@@ -183,17 +183,20 @@ export default function DailyReviewV2() {
             <Popover>
               <PopoverTrigger asChild>
                 <button className="flex items-center gap-1 hover:text-gray-900">
-                  <Settings2 className="h-4 w-4" /> Tributos e cálculo
+                  <Settings2 className="h-4 w-4" />
+                  <span className={considerTaxes ? "" : "font-semibold text-red-700"}>
+                    {considerTaxes ? "Com tributos" : "Sem desconto de tributos"}
+                  </span>
                 </button>
               </PopoverTrigger>
               <PopoverContent align="end" className="w-80 space-y-4 text-sm">
-                <label className="flex items-start justify-between gap-3">
+                <div className="flex items-start justify-between gap-3">
                   <span>
                     <b className="block">Descontar tributos (Meta)</b>
                     <span className="text-xs text-gray-500">Tira 12,15% do orçamento mensal das contas Meta.</span>
                   </span>
                   <Switch checked={considerTaxes} onCheckedChange={setConsiderTaxes} />
-                </label>
+                </div>
                 <div>
                   <b className="block">Comparação no Google</b>
                   <span className="text-xs text-gray-500">O que comparar com o diário ideal.</span>
