@@ -269,7 +269,7 @@ function AccountCard({ client, platform, considerTaxes, budgetCalculationMode }:
           </div>
         </div>
 
-        {/* 3. Saldo (Meta) */}
+        {/* 3. Saldo (Meta; Google só pré-paga) */}
         {balance && (
           <div
             className={`mt-2 flex items-center justify-between gap-2 rounded-lg px-2.5 py-1.5 text-[12.5px] ${
@@ -286,7 +286,7 @@ function AccountCard({ client, platform, considerTaxes, budgetCalculationMode }:
                 <>· não encontrado</>
               )}
               {balance.billing && <span className="whitespace-nowrap text-[11px] opacity-75"> · {balance.billing === "pre" ? "pré-paga" : "pós-paga"}</span>}
-              {accountId && (
+              {accountId && platform === "meta" && (
                 <a
                   href={`https://business.facebook.com/billing_hub/accounts/details?asset_id=${accountId}`}
                   target="_blank"

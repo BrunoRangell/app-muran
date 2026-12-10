@@ -296,6 +296,80 @@ async function updateAccountName(
   }
 }
 
+// Saldo das contas Google pré-pagas (pagamento manual), pedido do Bruno em 10/12/2026.
+// Fundos disponíveis = limite ajustado do orçamento da conta − valor já veiculado.
+// Conferido contra a tela de faturamento (Bertusch, Teloken, Simmons e SL Veículos): bate.
+// Conta sem limite (pagamento automático) vira pós-paga sem saldo.
+// NUNCA derruba a revisão: qualquer erro só vai para o log e o saldo anterior fica como está.
+async function updateGoogleAccountBalance(
+  googleAccountId: string,
+  headers: Record<string, string>,
+  supabaseUrl: string,
+  supabaseKey: string,
+  accountIdUuid: string,
+  clientId: string
+): Promise<void> {
+  try {
+    const query = `
+      SELECT
+        account_budget.status,
+        account_budget.approved_start_date_time,
+        account_budget.approved_end_date_time,
+        account_budget.adjusted_spending_limit_micros,
+        account_budget.amount_served_micros
+      FROM account_budget
+      WHERE account_budget.status = 'APPROVED'
+    `;
+    const response = await fetch(
+      `https://googleads.googleapis.com/v25/customers/${googleAccountId}/googleAds:search`,
+      { method: "POST", headers, body: JSON.stringify({ query }) }
+    );
+    if (!response.ok) {
+      await recordGoogleApiError("account_budget", googleAccountId, response.status, await response.text(), clientId);
+      return;
+    }
+    const data = await response.json();
+    const toTime = (s?: string) => (s ? new Date(s.replace(" ", "T") + "Z").getTime() : NaN);
+    const now = Date.now();
+    // orçamento vigente: já começou e não terminou (contas antigas têm orçamentos encerrados)
+    const current = (data.results || [])
+      .map((r: any) => r.accountBudget)
+      .filter((b: any) => {
+        const start = toTime(b?.approvedStartDateTime);
+        const end = toTime(b?.approvedEndDateTime);
+        return b && (isNaN(start) || start <= now) && (isNaN(end) || end > now);
+      })
+      .sort((a: any, b: any) => toTime(b.approvedStartDateTime) - toTime(a.approvedStartDateTime));
+    if (current.length === 0) {
+      console.log(`💳 [SALDO] ${googleAccountId}: sem orçamento de conta vigente, saldo não alterado`);
+      return;
+    }
+    const budget = current[0];
+    const hasLimit = budget.adjustedSpendingLimitMicros !== undefined && budget.adjustedSpendingLimitMicros !== null;
+    const saldo = hasLimit
+      ? Math.round((Number(budget.adjustedSpendingLimitMicros) - Number(budget.amountServedMicros || 0)) / 10000) / 100
+      : null;
+
+    const updateResponse = await fetch(`${supabaseUrl}/rest/v1/client_accounts?id=eq.${accountIdUuid}`, {
+      method: "PATCH",
+      headers: {
+        "apikey": supabaseKey,
+        "Authorization": `Bearer ${supabaseKey}`,
+        "Content-Type": "application/json",
+        "Prefer": "return=minimal",
+      },
+      body: JSON.stringify({ saldo_restante: saldo, is_prepay_account: hasLimit }),
+    });
+    if (!updateResponse.ok) {
+      console.error(`⚠️ [SALDO] Erro ao salvar saldo da conta ${googleAccountId}:`, await updateResponse.text());
+      return;
+    }
+    console.log(`💳 [SALDO] ${googleAccountId}: ${hasLimit ? `pré-paga, R$ ${saldo}` : "pagamento automático, sem saldo"}`);
+  } catch (error: any) {
+    console.error(`⚠️ [SALDO] Falha ao buscar saldo da conta ${googleAccountId}:`, error?.message || error);
+  }
+}
+
 // Função para buscar gastos de um dia específico
 async function fetchDailySpend(
   googleAccountId: string,
@@ -1079,6 +1153,11 @@ async function processIndividualGoogleReview(
         campaignHealthData,
         reviewDate
       );
+
+      // 🆕 Saldo da conta (só pré-paga tem); isolado, nunca interrompe a revisão
+      if (accountIdUuid) {
+        await updateGoogleAccountBalance(googleAccountId, headers, supabaseUrl, supabaseKey, accountIdUuid, clientId);
+      }
       
     } catch (apiError: any) {
       await recordGoogleApiError("api_block_exception", googleAccountId, null, apiError, clientId);

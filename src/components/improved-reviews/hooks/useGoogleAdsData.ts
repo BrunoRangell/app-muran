@@ -52,6 +52,7 @@ export interface GoogleAdsClientData {
     warningIgnoredToday: boolean;
   };
   weightedAverage?: number;
+  google_balance_info?: { is_prepay: boolean; balance_value: number | null };
   isUsingCustomBudget?: boolean;
   customBudget?: any;
   veiculationStatus?: VeiculationStatus;
@@ -152,7 +153,7 @@ const fetchGoogleAdsData = async (budgetCalculationMode: "weighted" | "current" 
     const [accountsResult, reviewsResult, campaignHealthResult] = await Promise.all([
       supabase
         .from('client_accounts')
-        .select('id, client_id, account_id, account_name, budget_amount, status')
+        .select('id, client_id, account_id, account_name, budget_amount, status, saldo_restante, is_prepay_account')
         .in('client_id', clientIds)
         .eq('platform', 'google')
         .eq('status', 'active'),
@@ -260,6 +261,11 @@ const fetchGoogleAdsData = async (budgetCalculationMode: "weighted" | "current" 
             original_budget_amount: account.budget_amount || 0,
             needsAdjustment: needsBudgetAdjustment,
             weightedAverage,
+            // saldo da conta Google pré-paga (10/12/2026); só a Revisão v2 lê, a página antiga ignora
+            google_balance_info: {
+              is_prepay: account.is_prepay_account === true,
+              balance_value: account.saldo_restante ?? null,
+            },
             isUsingCustomBudget: accountIsUsingCustomBudget,
             budgetCalculation: {
               budgetDifference,
