@@ -221,24 +221,22 @@ Deno.serve(async (req) => {
       .gte("review_date", new Date(Date.now() - 7 * 86400000).toISOString().slice(0, 10))
       .order("review_date", { ascending: false })
       .order("updated_at", { ascending: false });
-    // Quando as campanhas param (ex.: saldo quase zerando), o diário atual da Meta vira 0 e não dá pra
-    // calcular quanto o saldo dura. Aí usamos a média de gasto do mês (gasto até ontem ÷ dias que já passaram).
-    const daysElapsed = Math.max(1, brazilNow().getDate() - 1);
+    // Gasto diário de referência = só o que está PROGRAMADO pra gastar (nada de estimativa):
+    //  Meta: diário atual da revisão (soma dos conjuntos ativos); Google: média ponderada, senão diário atual.
+    //  Meta com diário 0 = nenhum conjunto ativo = conta desativada pela equipe → não entra no relatório.
     const dailyBy = new Map<string, number>();
-    const monthAvgBy = new Map<string, number>();
+    const metaDailyToday = new Map<string, number>();
     for (const r of reviews ?? []) {
       const acc = accById.get(r.account_id);
-      if (!monthAvgBy.has(r.account_id) && r.review_date === today) {
-        const avg = (Number(r.total_spent) || 0) / daysElapsed;
-        if (avg > 0) monthAvgBy.set(r.account_id, avg);
+      if (acc?.platform === "meta" && r.review_date === today && !metaDailyToday.has(r.account_id)) {
+        metaDailyToday.set(r.account_id, Number(r.daily_budget_current) || 0);
       }
       if (dailyBy.has(r.account_id)) continue;
       const v = acc?.platform === "google"
         ? Number(r.last_five_days_spent) || Number(r.daily_budget_current) || 0
-        : Number(r.daily_budget_current) || 0;
+        : r.review_date === today ? Number(r.daily_budget_current) || 0 : 0;
       if (v > 0) dailyBy.set(r.account_id, v);
     }
-    for (const [id, avg] of monthAvgBy) if (!dailyBy.has(id)) dailyBy.set(id, avg);
 
     // há quanto tempo está zerada (histórico do alerta de saldo atual)
     const { data: lbHist } = await supabase
@@ -281,6 +279,9 @@ Deno.serve(async (req) => {
       const noBalance = prepay && saldo !== null && saldo <= 0;
       const lowBalance = !noBalance && prepay && days !== null && days < LOW_BALANCE_DAYS;
 
+      // Meta sem nada programado hoje (diário 0): campanhas desativadas pela equipe, saldo não está sendo usado.
+      if (acc.platform === "meta" && metaDailyToday.has(acc.id) && (metaDailyToday.get(acc.id) ?? 0) <= 0) continue;
+
       const snap = snapBy.get(acc.id);
       const campaigns: ({ name: string } & CampIssue)[] = [];
       if (snap) {
@@ -312,7 +313,7 @@ Deno.serve(async (req) => {
         statusDetail = sinceText(zeroDays);
         line = `Sem saldo · ${statusDetail}`;
         kinds.push("saldo");
-        if (stopped.length > 0) cause = "as campanhas pararam por falta de saldo";
+        if (stopped.length > 0) cause = "saldo zerado: as campanhas não veiculam até recarregar";
       } else if (allStopped) {
         sev = "orange";
         status = "Sem veiculação";
@@ -320,14 +321,13 @@ Deno.serve(async (req) => {
         statusDetail = sinceText(since);
         line = `Sem veiculação · ${ofTotal} campanhas · ${statusDetail}`;
         kinds.push("conta");
-        cause = prepay ? "todas pararam juntas: confira a conta (bloqueio ou pagamento)" : "todas pararam juntas: confira pagamento ou bloqueio da conta";
+        cause = "todas as campanhas ativas pararam juntas: confira pagamento ou bloqueio da conta";
       } else if (lowBalance) {
         sev = "yellow";
         status = "Saldo baixo";
         statusDetail = `dura ${duration(days ?? 0)}`;
         line = `Saldo baixo · ${brl(saldo ?? 0)} · ${statusDetail}`;
         kinds.push("saldo");
-        if (stopped.length > 0) cause = "campanhas paradas: provável efeito do saldo baixo";
       } else {
         sev = "yellow";
         // Google às vezes aponta erro (ex.: conversão não configurada) com a campanha ainda gastando:
