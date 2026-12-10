@@ -4,7 +4,7 @@
 // Esta função NÃO mexe naquelas duas: elas seguem rodando até a troca.
 //
 // Corpo (JSON, tudo opcional):
-//   test: true      -> manda no canal de teste (secret DISCORD_HEALTH_TEST_CHANNEL_ID), nunca usa @everyone
+//   test: true      -> marcado TESTE, nunca usa @everyone; canal DISCORD_HEALTH_TEST_CHANNEL_ID se existir, senão o oficial
 //   dryRun: true    -> não manda nada, só devolve o que mandaria
 //   refresh: false  -> não roda as revisões antes (usa os snapshots de hoje como estão)
 import { createClient } from "npm:@supabase/supabase-js@2";
@@ -186,7 +186,8 @@ Deno.serve(async (req) => {
     const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
     const supabase = createClient(supabaseUrl, serviceKey);
     const token = Deno.env.get("DISCORD_TOKEN");
-    const channelId = isTest ? Deno.env.get("DISCORD_HEALTH_TEST_CHANNEL_ID") : Deno.env.get("DISCORD_LOW_BALANCE_CHANNEL_ID");
+    // Teste: canal próprio se existir; senão o canal oficial dos alertas (sempre marcado TESTE e sem @everyone).
+    const channelId = (isTest ? Deno.env.get("DISCORD_HEALTH_TEST_CHANNEL_ID") : null) || Deno.env.get("DISCORD_LOW_BALANCE_CHANNEL_ID");
     if (!dryRun && (!token || !channelId)) {
       return json({ error: isTest ? "DISCORD_HEALTH_TEST_CHANNEL_ID não configurado" : "Canal/token do Discord não configurado" }, 500);
     }
