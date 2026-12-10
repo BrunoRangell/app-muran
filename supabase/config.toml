@@ -59,6 +59,9 @@ verify_jwt = false
 [functions.check-campaign-health-alerts]
 verify_jwt = false
 
+[functions.account-health-report]
+verify_jwt = false
+
 [functions.discord-interactions]
 verify_jwt = false
 
