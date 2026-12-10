@@ -46,7 +46,7 @@ export async function fetchAdSets(campaignId: string, accessToken: string, campa
   console.log(`🔍 [META-API] Iniciando busca de adsets para campanha ${campaignId} (${campaignName})`);
   
   try {
-    const adsetsUrl = `https://graph.facebook.com/v24.0/${campaignId}/adsets?fields=id,name,daily_budget,status,effective_status,end_time&access_token=${accessToken}&limit=1000`;
+    const adsetsUrl = `https://graph.facebook.com/v24.0/${campaignId}/adsets?fields=id,name,daily_budget,status,effective_status,start_time,end_time&access_token=${accessToken}&limit=1000`;
     console.log(`📞 [META-API] Chamando Meta API para campanha ${campaignId}`);
     
     const response = await fetch(adsetsUrl);
@@ -87,6 +87,34 @@ export async function fetchAdSets(campaignId: string, accessToken: string, campa
   }
 }
 
+// Campanha com orçamento próprio (CBO): só gasta se tiver pelo menos um conjunto rodando AGORA
+// (ativo, já começou e não terminou). A Meta devolve campanha programada ou concluída como ACTIVE.
+// Retorna null se a consulta falhar: nesse caso quem chama mantém o comportamento antigo (conta o orçamento).
+export async function hasLiveAdset(campaignId: string, accessToken: string, now: Date): Promise<boolean | null> {
+  try {
+    let url: string | null = `https://graph.facebook.com/v24.0/${campaignId}/adsets?fields=id,status,effective_status,start_time,end_time&access_token=${accessToken}&limit=500`;
+    while (url) {
+      const response = await fetch(url);
+      if (!response.ok) {
+        console.error(`❌ [META-API] hasLiveAdset falhou para campanha ${campaignId}: ${response.status}`);
+        return null;
+      }
+      const data = await response.json();
+      for (const a of data.data || []) {
+        if (a.status !== "ACTIVE" || a.effective_status !== "ACTIVE") continue;
+        if (a.start_time && new Date(a.start_time) > now) continue;
+        if (a.end_time && new Date(a.end_time) <= now) continue;
+        return true;
+      }
+      url = data.paging?.next || null;
+    }
+    return false;
+  } catch (error) {
+    console.error(`❌ [META-API] hasLiveAdset exceção para campanha ${campaignId}:`, (error as Error)?.message);
+    return null;
+  }
+}
+
 // Função para filtrar adsets ativos
 export function filterActiveAdsets(adsets: any[], now: Date, campaignId: string = "") {
   const startTime = Date.now();
@@ -105,6 +133,12 @@ export function filterActiveAdsets(adsets: any[], now: Date, campaignId: string 
       return false;
     }
     
+    // Programado: só começa no futuro → ainda não gasta (10/12/2026, caso Flor Morena)
+    if (adset.start_time && new Date(adset.start_time) > now) {
+      console.log(`[META-API] Adset ${adset.id} (${adset.name}) programado para ${new Date(adset.start_time).toLocaleDateString('pt-BR')}`);
+      return false;
+    }
+
     // Verificar data de término
     if (adset.end_time) {
       const endTime = new Date(adset.end_time);
@@ -711,7 +745,7 @@ export async function fetchMetaApiData(accountId: string, accessToken: string, c
   try {
     // 1. Buscar TODAS as campanhas da conta com paginação
     let allCampaigns: any[] = [];
-    let campaignsNextUrl: string | null = `https://graph.facebook.com/v24.0/act_${accountId}/campaigns?fields=id,name,status,effective_status,daily_budget,lifetime_budget&access_token=${accessToken}&limit=500`;
+    let campaignsNextUrl: string | null = `https://graph.facebook.com/v24.0/act_${accountId}/campaigns?fields=id,name,status,effective_status,daily_budget,lifetime_budget,start_time,stop_time&access_token=${accessToken}&limit=500`;
     let pageCount = 0;
     
     console.log(`📞 [META-API] Buscando campanhas (com paginação)...`);
@@ -766,6 +800,28 @@ export async function fetchMetaApiData(accountId: string, accessToken: string, c
       if (campaign.effective_status !== "ACTIVE") {
         console.log(`[META-API] SKIP - Effective status não ativo: ${campaign.effective_status}`);
         continue;
+      }
+
+      // Concluída (data de fim já passou) ou programada (começa no futuro): não gasta hoje
+      if (campaign.stop_time && new Date(campaign.stop_time) <= now) {
+        console.log(`[META-API] SKIP - Campanha concluída em ${campaign.stop_time}`);
+        continue;
+      }
+      if (campaign.start_time && new Date(campaign.start_time) > now) {
+        console.log(`[META-API] SKIP - Campanha programada para ${campaign.start_time}`);
+        continue;
+      }
+
+      // Orçamento na campanha: confere se algum conjunto está rodando agora
+      if (campaign.daily_budget) {
+        const live = await hasLiveAdset(campaign.id, accessToken, now);
+        if (live === false) {
+          console.log(`[META-API] SKIP - Campanha sem conjunto rodando agora (programado/concluído/pausado)`);
+          continue;
+        }
+        if (live === null) {
+          console.log(`[META-API] Não deu pra conferir os conjuntos; mantendo o orçamento da campanha (comportamento anterior)`);
+        }
       }
       
       activeCampaignsCount++;
