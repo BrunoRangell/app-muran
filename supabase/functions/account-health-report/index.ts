@@ -381,7 +381,14 @@ Deno.serve(async (req) => {
     }
     for (const it of items) it.isNew = it.kinds.some((k) => !prevKinds.has(`${it.key}|${k}`));
 
-    items.sort((a, b) => SEV_ORDER[a.sev] - SEV_ORDER[b.sev] || a.company.localeCompare(b.company, "pt-BR"));
+    // ordem: gravidade → no amarelo, Saldo baixo (o que acaba antes primeiro) e depois campanhas → nome
+    const statusRank = (i: Item) => (i.card.status === "Saldo baixo" ? 0 : 1);
+    const daysKey = (i: Item) => (i.card.status === "Saldo baixo" ? i.card.days ?? 99 : 99);
+    items.sort((a, b) =>
+      SEV_ORDER[a.sev] - SEV_ORDER[b.sev] ||
+      statusRank(a) - statusRank(b) ||
+      daysKey(a) - daysKey(b) ||
+      a.company.localeCompare(b.company, "pt-BR"));
 
     // ---- mensagem principal ----
     const stamp = stampBR();
