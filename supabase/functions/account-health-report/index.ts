@@ -1,7 +1,8 @@
 // Relatório único de saúde das contas (saldo + campanhas) no Discord — pedido do Bruno em 10/12/2026.
 // No canal: uma mensagem curta, uma linha por cliente, por gravidade. Na thread: um cartão por conta.
-// Substitui (quando o Bruno aprovar) check-low-balance-alerts + check-campaign-health-alerts.
-// Esta função NÃO mexe naquelas duas: elas seguem rodando até a troca.
+// Desde 10/12/2026 substitui check-low-balance-alerts + check-campaign-health-alerts no Discord.
+// Agendamentos: account-health-report-09h-brt e -16h-brt. Os 4 agendamentos antigos ficaram DESATIVADOS
+// (não apagados): para voltar, cron.alter_job(jobid, active := true) neles e desativar os dois novos.
 //
 // Corpo (JSON, tudo opcional):
 //   test: true      -> marcado TESTE, nunca usa @everyone; canal DISCORD_HEALTH_TEST_CHANNEL_ID se existir, senão o oficial
@@ -445,7 +446,7 @@ Deno.serve(async (req) => {
     const anyRed = items.some((i) => i.sev === "red");
     const mention = !isTest && items.length > 0 && (anyNew || anyRed);
     const mainPayload = {
-      content: isTest ? "🧪 **TESTE** do novo relatório (os alertas oficiais continuam iguais)" : mention ? "@everyone" : "",
+      content: isTest ? "🧪 **TESTE** do relatório de saúde das contas" : mention ? "@everyone" : "",
       embeds: [mainEmbed],
       components: [{
         type: 1,
