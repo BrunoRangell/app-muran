@@ -251,6 +251,34 @@ Deno.serve(async (req) => {
       } else zeroSinceBy.set(h.account_id, null);
     }
 
+    // "Sem saldo desde": o alerta antigo de saldo vai ser desligado, então a fonte principal passa a ser
+    // o próprio relatório. Regra: a data só vale enquanto a conta aparece zerada em TODO relatório seguido;
+    // se sumiu de um relatório (recarregou), a contagem recomeça.
+    const { data: prevReports } = await supabase
+      .from("account_health_reports")
+      .select("items, sent_at")
+      .eq("is_test", false)
+      .gte("sent_at", new Date(Date.now() - 45 * 86400000).toISOString())
+      .order("sent_at", { ascending: true });
+    const repZero = new Map<string, string>();
+    for (const r of prevReports ?? []) {
+      const next = new Map<string, string>();
+      for (const it of (r.items as any[]) ?? []) {
+        if (it?.zero_since) next.set(it.key, repZero.get(it.key) ?? it.zero_since);
+      }
+      repZero.clear();
+      for (const [k, v] of next) repZero.set(k, v);
+    }
+    const lastReportAt = prevReports && prevReports.length ? prevReports[prevReports.length - 1].sent_at : null;
+    const lastLbAt = (lbHist ?? []).reduce((m: string | null, h: any) => (!m || h.sent_at > m ? h.sent_at : m), null);
+    const lbIsFresher = !lastReportAt || (lastLbAt !== null && lastLbAt > lastReportAt);
+    const zeroSinceFor = (key: string): string | null => {
+      const fromLb = lbIsFresher ? zeroSinceBy.get(key) ?? null : null;
+      const fromRep = repZero.get(key) ?? null;
+      if (fromLb && fromRep) return fromLb < fromRep ? fromLb : fromRep;
+      return fromRep ?? fromLb;
+    };
+
     // ---- snapshots de campanhas de hoje (só os atualizados há ≤30 min, igual ao alerta atual) ----
     const { data: snaps, error: snapErr } = await supabase
       .from("campaign_health")
@@ -297,7 +325,7 @@ Deno.serve(async (req) => {
       const ofTotal = `${stopped.length} de ${activeCount}`;
       const allStopped = activeCount >= 2 && stopped.length >= activeCount;
 
-      const zeroSinceIso = noBalance ? zeroSinceBy.get(acc.id) ?? null : null;
+      const zeroSinceIso = noBalance ? zeroSinceFor(acc.id) : null;
       const zeroDays = zeroSinceIso ? Math.floor((now - new Date(zeroSinceIso).getTime()) / 86400000) : 0;
 
       let sev: Sev;
@@ -516,7 +544,11 @@ Deno.serve(async (req) => {
 
     await supabase.from("account_health_reports").insert({
       is_test: isTest, channel_id: channelId, message_id: messageId, thread_id: threadId,
-      items: items.map((i) => ({ key: i.key, client_id: i.client_id, company: i.company, platform: i.platform, sev: i.sev, kinds: i.kinds, line: i.line, isNew: i.isNew })),
+      items: items.map((i) => ({
+        key: i.key, client_id: i.client_id, company: i.company, platform: i.platform, sev: i.sev,
+        kinds: i.kinds, line: i.line, isNew: i.isNew,
+        zero_since: i.card.status === "Sem saldo" ? (i.card.zeroSince ?? new Date().toISOString()) : null,
+      })),
       summary: { ...summary, thread_error: threadError },
     });
     await supabase.from("system_logs").insert({
