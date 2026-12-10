@@ -209,20 +209,29 @@ Deno.serve(async (req) => {
     const accIds = (accounts ?? []).map((a: any) => a.id);
     const { data: reviews } = await supabase
       .from("budget_reviews")
-      .select("account_id, daily_budget_current, last_five_days_spent, review_date, updated_at")
+      .select("account_id, daily_budget_current, last_five_days_spent, total_spent, review_date, updated_at")
       .in("account_id", accIds)
       .gte("review_date", new Date(Date.now() - 7 * 86400000).toISOString().slice(0, 10))
       .order("review_date", { ascending: false })
       .order("updated_at", { ascending: false });
+    // Quando as campanhas param (ex.: saldo quase zerando), o diário atual da Meta vira 0 e não dá pra
+    // calcular quanto o saldo dura. Aí usamos a média de gasto do mês (gasto até ontem ÷ dias que já passaram).
+    const daysElapsed = Math.max(1, brazilNow().getDate() - 1);
     const dailyBy = new Map<string, number>();
+    const monthAvgBy = new Map<string, number>();
     for (const r of reviews ?? []) {
-      if (dailyBy.has(r.account_id)) continue;
       const acc = accById.get(r.account_id);
+      if (!monthAvgBy.has(r.account_id) && r.review_date === today) {
+        const avg = (Number(r.total_spent) || 0) / daysElapsed;
+        if (avg > 0) monthAvgBy.set(r.account_id, avg);
+      }
+      if (dailyBy.has(r.account_id)) continue;
       const v = acc?.platform === "google"
         ? Number(r.last_five_days_spent) || Number(r.daily_budget_current) || 0
         : Number(r.daily_budget_current) || 0;
       if (v > 0) dailyBy.set(r.account_id, v);
     }
+    for (const [id, avg] of monthAvgBy) if (!dailyBy.has(id)) dailyBy.set(id, avg);
 
     // há quanto tempo está zerada (histórico do alerta de saldo atual)
     const { data: lbHist } = await supabase
