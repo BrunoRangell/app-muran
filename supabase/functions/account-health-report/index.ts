@@ -15,7 +15,8 @@ const corsHeaders = {
 };
 
 const APP_URL = "https://app.muranmarketing.com.br";
-const LOW_BALANCE_DAYS = 3;
+// Padrão combinado com o Bruno (10/12/2026): Sem saldo 🔴 · Sem veiculação 🟠 · Saldo baixo 🟡 (< 5 dias) · Campanha parada 🟡
+const LOW_BALANCE_DAYS = 5;
 const MAX_CAMPAIGN_ROWS = 5;
 const FRESH_WINDOW_MS = 30 * 60 * 1000;
 
@@ -84,29 +85,32 @@ const GOOGLE_STATUS: Record<string, { emoji: string; text: string }> = {
   PENDING: { emoji: "⏳", text: "pendente" },
   ENDED: { emoji: "⚠️", text: "encerrada" },
 };
-function streakText(c: any): string | null {
-  const n = Number(c?.zero_days_streak);
-  if (!Number.isFinite(n) || n <= 0) return null;
-  if (n >= 10) return "10+ dias";
-  return `${n} ${n === 1 ? "dia" : "dias"}`;
+// tempo sempre no mesmo formato: "desde hoje", "há 1 dia", "há 5 dias", "há 10+ dias"
+function sinceText(days: number): string {
+  if (!Number.isFinite(days) || days <= 0) return "desde hoje";
+  if (days >= 10) return "há 10+ dias";
+  return `há ${days} ${days === 1 ? "dia" : "dias"}`;
 }
-// mesmo critério do alerta de campanhas atual
-function campaignIssue(platform: string, c: any): { emoji: string; text: string } | null {
+function streakDays(c: any): number {
+  const n = Number(c?.zero_days_streak);
+  return Number.isFinite(n) && n > 0 ? Math.floor(n) : 0;
+}
+type CampIssue = { emoji: string; motive: string; stopped: boolean; days: number };
+// mesmo critério do alerta de campanhas atual; "parada" = não gastou / não veiculou
+function campaignIssue(platform: string, c: any): CampIssue | null {
   if (platform === "meta") {
     if (c?.data_unavailable === true) return null;
     const zero = Number(c?.cost ?? 0) === 0 && Number(c?.impressions ?? 0) === 0;
-    if (!zero) return null;
-    const s = streakText(c);
-    return { emoji: "💤", text: s ? `sem gasto há ${s}` : "sem gasto hoje" };
+    return zero ? { emoji: "💤", motive: "parada", stopped: true, days: streakDays(c) } : null;
   }
-  const reasons: string[] = Array.isArray(c?.primary_status_reasons) ? c.primary_status_reasons : [];
-  for (const r of reasons) if (GOOGLE_REASON[r]) return GOOGLE_REASON[r];
-  const ps = typeof c?.primary_status === "string" ? c.primary_status : null;
-  if (ps && GOOGLE_STATUS[ps]) return GOOGLE_STATUS[ps];
   const zero2d = Number(c?.cost_2d ?? c?.cost ?? 0) === 0 && Number(c?.impressions_2d ?? c?.impressions ?? 0) === 0;
-  if (!zero2d) return null;
-  const s = streakText(c);
-  return { emoji: "💤", text: s ? `sem veicular há ${s}` : "sem veicular" };
+  const reasons: string[] = Array.isArray(c?.primary_status_reasons) ? c.primary_status_reasons : [];
+  for (const r of reasons) {
+    if (GOOGLE_REASON[r]) return { emoji: GOOGLE_REASON[r].emoji, motive: GOOGLE_REASON[r].text, stopped: zero2d, days: streakDays(c) };
+  }
+  const ps = typeof c?.primary_status === "string" ? c.primary_status : null;
+  if (ps && GOOGLE_STATUS[ps]) return { emoji: GOOGLE_STATUS[ps].emoji, motive: GOOGLE_STATUS[ps].text, stopped: zero2d, days: streakDays(c) };
+  return zero2d ? { emoji: "💤", motive: "parada", stopped: true, days: streakDays(c) } : null;
 }
 
 // ---------- Discord ----------
@@ -164,9 +168,11 @@ type Item = {
     zeroSince: string | null;
     daily: number;
     situation: string;
-    campaigns: { name: string; emoji: string; text: string }[];
+    campaigns: ({ name: string } & CampIssue)[];
     activeCount: number;
     cause: string | null;
+    status: string;
+    statusDetail: string;
   };
 };
 
@@ -263,7 +269,7 @@ Deno.serve(async (req) => {
       snapBy.set(s.account_id, s);
     }
 
-    // ---- monta os itens por conta ----
+    // ---- monta os itens por conta (um status por conta: o mais grave, que é a causa) ----
     const items: Item[] = [];
     for (const acc of accounts ?? []) {
       const company = acc.clients?.company_name ?? "Cliente";
@@ -272,60 +278,67 @@ Deno.serve(async (req) => {
       const daily = dailyBy.get(acc.id) ?? 0;
       let days: number | null = null;
       if (prepay && saldo !== null) days = saldo <= 0 ? 0 : daily > 0 ? saldo / daily : null;
-      const lowBalance = prepay && saldo !== null && (saldo <= 0 || (days !== null && days <= LOW_BALANCE_DAYS));
+      const noBalance = prepay && saldo !== null && saldo <= 0;
+      const lowBalance = !noBalance && prepay && days !== null && days < LOW_BALANCE_DAYS;
 
       const snap = snapBy.get(acc.id);
-      const campaigns: { name: string; emoji: string; text: string }[] = [];
+      const campaigns: ({ name: string } & CampIssue)[] = [];
       if (snap) {
         for (const c of Array.isArray(snap.campaigns_detailed) ? snap.campaigns_detailed : []) {
           const issue = campaignIssue(acc.platform, c);
           if (issue) campaigns.push({ name: String(c?.name ?? "Sem nome"), ...issue });
         }
       }
-      const activeCount = Number(snap?.active_campaigns_count ?? 0);
-      if (!lowBalance && campaigns.length === 0) continue;
+      if (!noBalance && !lowBalance && campaigns.length === 0) continue;
 
-      const zeroSinceIso = saldo !== null && saldo <= 0 ? zeroSinceBy.get(acc.id) ?? null : null;
+      const activeCount = Number(snap?.active_campaigns_count ?? 0) || campaigns.length;
+      const stopped = campaigns.filter((c) => c.stopped);
+      const ofTotal = `${stopped.length} de ${activeCount}`;
+      const allStopped = activeCount >= 2 && stopped.length >= activeCount;
+
+      const zeroSinceIso = noBalance ? zeroSinceBy.get(acc.id) ?? null : null;
       const zeroDays = zeroSinceIso ? Math.floor((now - new Date(zeroSinceIso).getTime()) / 86400000) : 0;
-      const allStopped = activeCount >= 2 && campaigns.length >= activeCount;
 
       let sev: Sev;
+      let status: string;
+      let statusDetail: string;
       let line: string;
-      let situation: string;
       let cause: string | null = null;
       const kinds: string[] = [];
-      const campCountTxt = `${campaigns.length} de ${activeCount || campaigns.length}`;
 
-      if (prepay && saldo !== null && saldo <= 0) {
+      if (noBalance) {
         sev = "red";
+        status = "Sem saldo";
+        statusDetail = sinceText(zeroDays);
+        line = `Sem saldo · ${statusDetail}`;
         kinds.push("saldo");
-        situation = zeroDays >= 1 ? `zerada há ${zeroDays} ${zeroDays === 1 ? "dia" : "dias"}` : "saldo acabou";
-        line = zeroDays >= 1 ? `sem saldo há ${zeroDays} ${zeroDays === 1 ? "dia" : "dias"}` : "saldo acabou";
-        if (campaigns.length > 0) cause = "as campanhas pararam por falta de saldo";
+        if (stopped.length > 0) cause = "as campanhas pararam por falta de saldo";
       } else if (allStopped) {
         sev = "orange";
+        status = "Sem veiculação";
+        const since = Math.min(...stopped.map((c) => c.days));
+        statusDetail = sinceText(since);
+        line = `Sem veiculação · ${ofTotal} campanhas · ${statusDetail}`;
         kinds.push("conta");
-        situation = "conta toda parada";
-        line = `conta toda parada (${campCountTxt})`;
-        cause = "todas pararam juntas: confira pagamento ou bloqueio da conta";
-      } else if (lowBalance && days !== null && days < 1) {
-        sev = "orange";
-        kinds.push("saldo");
-        situation = `acaba em ${duration(days)}`;
-        line = `saldo acaba em ${duration(days)}`;
-        if (campaigns.length > 0) cause = "campanhas paradas: provável efeito do saldo baixo";
+        cause = prepay ? "todas pararam juntas: confira a conta (bloqueio ou pagamento)" : "todas pararam juntas: confira pagamento ou bloqueio da conta";
       } else if (lowBalance) {
         sev = "yellow";
+        status = "Saldo baixo";
+        statusDetail = `dura ${duration(days ?? 0)}`;
+        line = `Saldo baixo · ${brl(saldo ?? 0)} · ${statusDetail}`;
         kinds.push("saldo");
-        situation = `dura ${duration(days ?? 0)}`;
-        line = `saldo dura ${duration(days ?? 0)}` + (campaigns.length ? ` · ${campaigns.length} campanha${campaigns.length > 1 ? "s" : ""} parada${campaigns.length > 1 ? "s" : ""}` : "");
+        if (stopped.length > 0) cause = "campanhas paradas: provável efeito do saldo baixo";
       } else {
         sev = "yellow";
-        situation = "normal";
-        const first = campaigns[0];
-        line = campaigns.length === 1
-          ? `1 campanha: ${first.text}`
-          : `${campaigns.length} campanhas com problema`;
+        // Google às vezes aponta erro (ex.: conversão não configurada) com a campanha ainda gastando:
+        // aí não é "parada", é alerta. Só nesse caso o status muda.
+        const n = stopped.length || campaigns.length;
+        status = stopped.length
+          ? (n === 1 ? "Campanha parada" : "Campanhas paradas")
+          : (n === 1 ? "Campanha com alerta" : "Campanhas com alerta");
+        const since = Math.max(...(stopped.length ? stopped : campaigns).map((c) => c.days));
+        statusDetail = sinceText(since);
+        line = `${status} · ${stopped.length ? ofTotal : `${campaigns.length} de ${activeCount}`} · ${statusDetail}`;
       }
       for (const c of campaigns) kinds.push(`campanha:${c.name}`);
 
@@ -339,7 +352,7 @@ Deno.serve(async (req) => {
         kinds,
         line,
         isNew: false,
-        card: { prepay, saldo, days, zeroSince: zeroSinceIso, daily, situation, campaigns, activeCount, cause },
+        card: { prepay, saldo, days, zeroSince: zeroSinceIso, daily, situation: status, campaigns, activeCount, cause, status, statusDetail },
       });
     }
 
@@ -406,33 +419,27 @@ Deno.serve(async (req) => {
       allowed_mentions: { parse: mention ? ["everyone"] : [] },
     };
 
-    // ---- cartões da thread ----
+    // ---- cartões da thread: sempre Saldo | Status | Campanhas, nessa ordem ----
     const cards = items.map((it) => {
       const c = it.card;
-      const fields: any[] = [];
-      if (c.prepay && c.saldo !== null) {
-        fields.push({ name: "Saldo", value: brl(c.saldo), inline: true });
-        fields.push({
-          name: c.saldo <= 0 ? "Situação" : "Dura",
-          value: c.saldo <= 0 ? c.situation : c.days !== null ? duration(c.days) : "sem gasto diário",
+      const stoppedN = c.campaigns.filter((x) => x.stopped).length;
+      const fields = [
+        { name: "Saldo", value: c.prepay && c.saldo !== null ? brl(c.saldo) : "cartão", inline: true },
+        { name: "Status", value: `${c.status}\n${c.statusDetail}`, inline: true },
+        {
+          name: "Campanhas",
+          value: c.campaigns.length === 0
+            ? "nenhuma parada"
+            : stoppedN > 0 ? `${stoppedN} de ${c.activeCount} ${stoppedN === 1 ? "parada" : "paradas"}` : `${c.campaigns.length} com alerta`,
           inline: true,
-        });
-      } else {
-        fields.push({ name: "Saldo", value: "cartão", inline: true });
-        fields.push({ name: it.card.situation === "normal" ? "Conta" : "Situação", value: c.situation, inline: true });
-      }
-      if (c.campaigns.length > 0) {
-        const total = c.activeCount || c.campaigns.length;
-        fields.push({ name: "Campanhas", value: `${c.campaigns.length} de ${total} com problema`, inline: true });
-      } else if (c.daily > 0) {
-        fields.push({ name: "Gasto/dia", value: brl0(c.daily), inline: true });
-      }
+        },
+      ];
       let description = "";
       if (c.cause) description += `↳ ${c.cause}\n`;
-      // conta inteira parada ou sem saldo: não lista campanhas (o problema é a conta)
-      const listCampaigns = c.campaigns.length > 0 && !(it.sev === "red" && c.cause) && !(c.situation === "conta toda parada");
+      // sem saldo ou sem veiculação: não lista campanhas (o problema é a conta)
+      const listCampaigns = c.campaigns.length > 0 && c.status !== "Sem saldo" && c.status !== "Sem veiculação";
       if (listCampaigns) {
-        const rows = c.campaigns.slice(0, MAX_CAMPAIGN_ROWS).map((x) => `${x.emoji} ${trunc(x.name, 48)} · ${x.text}`);
+        const rows = c.campaigns.slice(0, MAX_CAMPAIGN_ROWS).map((x) => `${x.emoji} ${trunc(x.name, 44)} · ${x.motive} · ${sinceText(x.days)}`);
         if (c.campaigns.length > MAX_CAMPAIGN_ROWS) rows.push(`+${c.campaigns.length - MAX_CAMPAIGN_ROWS} no App`);
         description += "```\n" + rows.join("\n") + "\n```";
       }
