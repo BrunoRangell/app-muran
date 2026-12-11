@@ -311,6 +311,7 @@ export default function MetaColumns() {
                   {url ? (
                     <a
                       href={url}
+                      onClick={(e) => { e.currentTarget.href = buildAdsManagerUrl(accountId!, p.columns); }}
                       target="_blank"
                       rel="noopener noreferrer"
                       className="flex items-center gap-1.5 rounded-xl bg-[#321e32] px-6 py-2.5 text-sm font-extrabold text-white hover:bg-[#321e32]/90"

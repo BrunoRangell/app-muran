@@ -287,7 +287,7 @@ export function PresetEditor({ open, value, accountId, saving, onClose, onSave, 
           )}
           {url && (
             <Button variant="outline" asChild>
-              <a href={url} target="_blank" rel="noopener noreferrer">
+              <a href={url} onClick={(e) => { e.currentTarget.href = buildAdsManagerUrl(accountId!, cols); }} target="_blank" rel="noopener noreferrer">
                 Testar no Gerenciador <ExternalLink className="ml-1 h-3.5 w-3.5" />
               </a>
             </Button>

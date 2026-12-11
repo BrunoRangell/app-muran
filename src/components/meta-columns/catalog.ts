@@ -507,9 +507,22 @@ export function normalizeColumns(cols: string[]): string[] {
 }
 
 /** Link do Gerenciador já com as colunas, para a conta (ID sem "act_"). */
+/**
+ * Período "Este mês" no link do Gerenciador (pedido do Bruno, 11/12/2026).
+ * Testado no Gerenciador: precisa das datas + o nome do período ("2026-12-01_2026-12-11,this_month");
+ * só "this_month" sozinho a Meta ignora e abre em "Últimos 30 dias". O link vence o período escolhido antes.
+ * As datas são calculadas na hora (dia 1 do mês até hoje, no horário do computador de quem clica).
+ */
+export function thisMonthDateParam(now: Date = new Date()): string {
+  const p = (n: number) => String(n).padStart(2, "0");
+  const y = now.getFullYear();
+  const m = p(now.getMonth() + 1);
+  return `${y}-${m}-01_${y}-${m}-${p(now.getDate())}%2Cthis_month`;
+}
+
 export function buildAdsManagerUrl(accountId: string, cols: string[]): string {
   const act = String(accountId || "").replace(/^act_/, "").trim();
-  return `https://adsmanager.facebook.com/adsmanager/manage/campaigns?act=${act}&columns=${normalizeColumns(cols).join(",")}`;
+  return `https://adsmanager.facebook.com/adsmanager/manage/campaigns?act=${act}&columns=${normalizeColumns(cols).join(",")}&date=${thisMonthDateParam()}`;
 }
 
 /** Lê as colunas de um link do Gerenciador colado (aceita vírgulas codificadas). */
